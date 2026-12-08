@@ -1,0 +1,10 @@
+---
+description: This repository is a web service or SPA. API contracts, migrations, e2e UI, and redacted logs are the contract.
+alwaysApply: true
+---
+
+# Service archetype
+
+This file is seeded once and then owned by the repository. The scaffold does not overwrite it.
+
+An HTTP service commits an OpenAPI document and diffs it in CI (APP-HTTP-004). Database migrations replay cleanly from empty through upgrade, downgrade, and re-upgrade (APP-SQL-001). Web UIs verify key flows end-to-end with Playwright (NODE-TEST-004). Structured logs redact secrets and credentials (APP-LOG-001).

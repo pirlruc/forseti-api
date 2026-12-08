@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Issue-native ADR methodology
+    url: https://github.com/pirlruc/methodologies/tree/1.17.0/github-issue-adr
+    about: Epic = decision record; Task = implementation slice. Applies to new issues only.

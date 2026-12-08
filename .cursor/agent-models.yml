@@ -1,0 +1,8 @@
+# Seeded once. Values are inherit or a model id, optionally with [k=v] options.
+architect-critical: inherit
+architect: inherit
+app-engineer: inherit
+ui-designer: inherit
+infra-engineer: inherit
+escalation: inherit
+verifier: inherit

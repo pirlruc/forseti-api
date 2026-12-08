@@ -1,0 +1,11 @@
+---
+description: Prove protobuf gates before finishing proto edits
+globs: "**/*.proto"
+alwaysApply: false
+---
+
+# Protobuf quality gates
+
+Buf lint and breaking checks are the gate. A breaking change against a published schema is a major change. Cite the protobuf pack in `docs/guardrails/protobuf/`.
+
+Policy: [guardrails-compliance.mdc](guardrails-compliance.mdc).

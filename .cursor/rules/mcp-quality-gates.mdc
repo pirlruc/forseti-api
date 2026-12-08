@@ -1,0 +1,11 @@
+---
+description: Prove MCP-* gates before finishing MCP server or client edits
+globs: "**/mcp.json,**/.mcp.json,**/mcp_config.json"
+alwaysApply: false
+---
+
+# MCP quality gates
+
+A committed MCP client config pins each server version. `@latest` is not a pin. The file holds no secret (MCP-SEC-004).
+
+Policy: [guardrails-compliance.mdc](guardrails-compliance.mdc).

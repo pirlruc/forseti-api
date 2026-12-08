@@ -1,0 +1,49 @@
+---
+description: Approval gates and branch naming for agent-driven work
+alwaysApply: true
+---
+
+# Agent workflow guardrails
+
+## No approval needed
+
+- Web search and fetch
+- Reading the repo, running tools already on PATH, project-local environments, builds, and tests — see [build-test-environments.mdc](build-test-environments.mdc)
+- Commits on a feature branch, using [Conventional Commits](conventional-commits.mdc), including submodule pointer bumps
+- Annotated tag creation for a release
+- Creating, switching, and deleting `feature-*` branches, locally and on the remote
+- Non-force pushes to feature branches
+- Pull request creation, closing, and merging. Merge only when the required checks are green
+- `gh release create` for a release that already has its annotated tag. The notes follow [public-docs-hygiene.mdc](public-docs-hygiene.mdc)
+- Issue create, update, and close through `issues-sync.py`: run `--dry-run` first and show its output, then sync. `gh issue edit`, `gh issue comment`, and `gh issue close` with an explanatory comment are also allowed
+
+## Never without explicit approval
+
+| Action | Examples |
+|--------|----------|
+| Installing on the system OS | `apt-get install`, `brew install`, `pip install` / `pip install --user` into system Python, `npm i -g`, SDK/toolchain installers, `vcpkg install` outside the manifest |
+| Pushing to the default branch | `git push origin main` |
+| Rewriting pushed history | `git push --force`, `git reset --hard` of pushed commits, amending a pushed commit |
+| Moving or deleting releases | Deleting or moving an existing tag or GitHub Release |
+| Deleting other branches | Deleting a branch whose name does not start with `feature-`, locally or on the remote |
+| Repository administration | Visibility, secrets, branch protection, rulesets, and other repo settings |
+| Lowering a guardrail gate | See [guardrails-compliance.mdc](guardrails-compliance.mdc). Engineering Lead approval still applies |
+
+When a task requires a gated action above, stop and ask, stating exactly what will be run.
+Approval is per action, not per session.
+
+## Branch naming
+
+Create branches as `feature-<purpose>`, lowercase, hyphen-separated:
+
+- `feature-odr-concepts`, `feature-protobuf-export`, `feature-agent-rules`
+- not `feat/odr`, `nuno/fix`, `patch-1`
+
+## Related
+
+- Commit message format: [conventional-commits.mdc](conventional-commits.mdc)
+- Handoff hygiene: [ai-agent-handoff.mdc](ai-agent-handoff.mdc)
+- Build/test environments (local, venv, then Docker): [build-test-environments.mdc](build-test-environments.mdc)
+- Guardrail compliance before finishing: [guardrails-compliance.mdc](guardrails-compliance.mdc)
+- Issue and decision methodology: [github-issue-adr.mdc](github-issue-adr.mdc)
+- Referencing other repos: [cross-repo-links.mdc](cross-repo-links.mdc)
