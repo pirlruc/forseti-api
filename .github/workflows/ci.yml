@@ -1,0 +1,210 @@
+# CI for forseti-api.
+# Pins (CI-018 / CI-034): uses: SHA matches scripts_ref / devops_ref.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# CI-002
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# CI-025
+permissions: {}
+
+jobs:
+  python-quality:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      actions: write
+      packages: read
+      pull-requests: write
+    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@efef9824f9c61698334a5926b79017babaf1add7 # 3.11.1
+    with:
+      strictness_level: High
+      docstring_format: Google
+      enable_dast: true
+      docker_compose_file: docker-compose.dast.yml
+      dast_target_url: http://localhost:8000
+      typecheck_strict: true
+      uv_workspace: false
+      installable_app: true
+      working_directory: .
+      python_version: "3.13"
+      devops_repository: pirlruc/pydevops
+      devops_ref: efef9824f9c61698334a5926b79017babaf1add7
+      app_install_command: uv sync --frozen --all-groups
+      test_compose_file: docker-compose.test.yml
+      test_compose_services: postgres
+
+  openapi-diff:
+    permissions:
+      contents: read
+    uses: pirlruc/commondevops/.github/workflows/common-openapi-diff.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      spec: openapi.json
+      blocking: true
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+
+  container-lint:
+    permissions:
+      contents: read
+      packages: read
+    uses: pirlruc/containerdevops/.github/workflows/container-lint.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    with:
+      dockerfile: Dockerfile
+      run_infra_lint: false
+      run_secrets_scan: false
+      blocking: true
+      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+
+  container-iac:
+    permissions:
+      contents: read
+    uses: pirlruc/containerdevops/.github/workflows/container-iac.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    with:
+      compose_files: compose.yaml docker-compose.test.yml docker-compose.dast.yml
+      blocking: true
+      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+
+  container-build:
+    permissions:
+      contents: read
+      packages: read
+    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    with:
+      dockerfile: Dockerfile
+      image_name: forseti:local
+      structure_test_config: container-structure-test.yaml
+      size_class: application
+      push_handoff: false
+      scan_local: true
+      blocking: true
+      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+
+  compose-smoke:
+    permissions:
+      contents: read
+    uses: pirlruc/containerdevops/.github/workflows/container-compose-smoke.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    with:
+      compose_files: compose.yaml
+      project_name: forseti-smoke
+      blocking: true
+      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+
+  docs:
+    permissions:
+      contents: read
+    uses: pirlruc/commondevops/.github/workflows/common-doc-verify.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      blocking: true
+      shell_scripts: scripts/*.sh
+      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py scripts/export-openapi.py
+      yaml_files: >-
+        .syft.yaml
+        compose.yaml
+        docker-compose.test.yml
+        docker-compose.dast.yml
+        container-structure-test.yaml
+        docs/issues.yml
+        docs/guardrail-deviations.yml
+        docs/issues-sync-targets.yml
+        .github/dependabot.yml
+        .github/workflows/ci.yml
+        .github/workflows/release.yml
+      run_link_lint: true
+      run_hygiene: true
+      hygiene_owners: pirlruc,NjordLabs,NidavellirMetal
+      hygiene_allowed_repos: pirlruc/forseti-api,pirlruc/forseti-web,pirlruc/forseti-report-action,pirlruc/guardrails,pirlruc/github-scaffold,pirlruc/methodologies,pirlruc/*devops
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+
+  pins:
+    permissions:
+      contents: read
+    uses: pirlruc/commondevops/.github/workflows/common-pins-verify.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      pin_script: scripts/check-submodule-pins.sh
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+
+  secrets-sast:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+      packages: read
+    uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      blocking: true
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+
+  supply-chain:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+      packages: read
+      security-events: write
+    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      blocking: true
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+
+  suppressions:
+    permissions:
+      contents: read
+    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      blocking: true
+
+  scaffold-verify:
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    permissions:
+      contents: read
+      issues: read
+    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      blocking: true
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+    secrets:
+      packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+
+  codeql:
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: pirlruc/commondevops/.github/workflows/common-codeql.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      languages: python,actions
+
+  dependency-review:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: pirlruc/commondevops/.github/workflows/common-dependency-review.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+
+  required:
+    if: always()
+    needs:
+      - python-quality
+      - openapi-diff
+      - container-lint
+      - container-iac
+      - container-build
+      - compose-smoke
+      - docs
+      - pins
+      - secrets-sast
+      - supply-chain
+      - suppressions
+      - scaffold-verify
+      - codeql
+      - dependency-review
+    permissions: {}
+    uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      results: ${{ toJSON(needs) }}

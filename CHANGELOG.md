@@ -1,8 +1,16 @@
 # Changelog
 
-All notable changes to this project are documented in this file.
+All notable changes to `forseti-api` will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Added
+
+- FastAPI service (`forseti`) with PostgreSQL 18 schema, `pg_trgm`, generated weighted `tsvector` full-text search, and `current_deviations` SQL view (`FRS-API-001`).
+- GitHub Actions OIDC RS256 report ingestion (`POST /api/v1/reports`) with dual-layer tunnel scoping, 256 KiB streaming body limit, per-IP and per-repository rate limits, transactional `oidc_jti` replay cache, and `pending_version` promotion on catalog import.
+- Argon2id session authentication with HMAC-SHA256 cookie/CSRF digests, exponential lockout throttle, and redacted JSON structured logging.
+- Admin catalog import via multipart JSON upload and SHA-256-verified GitHub Releases fetch, plus CLI (`forseti migrate`, `create-admin`, `import-index`, `fetch-guardrails`, `purge-jti`).
+- Hardened multi-stage runtime container (`ghcr.io/pirlruc/forseti`, non-root UID `10001`, read-only root filesystem, `< 300 MB`), Compose stacks, OpenAPI 3.1 contract, and CI/release workflows.

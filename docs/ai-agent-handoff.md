@@ -3,7 +3,7 @@
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
 **Last updated:** 2026-12-08
-**Last agent focus:** Initialized `pirlruc/forseti-api` (public) from `github-scaffold` `1.20.0` (`--archetype service`) and `guardrails` `1.21.0`.
+**Last agent focus:** Implemented `FRS-API-001` (`forseti-api` `v0.1.0`: FastAPI service, Postgres 18 schema, OIDC ingest, container image, and CI/release workflows) on `feature-api-v0-1-0`.
 
 ---
 
@@ -11,34 +11,38 @@ Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](
 
 Public Python 3.13 / FastAPI / PostgreSQL 18 service (`pirlruc/forseti-api`) and container image (`ghcr.io/pirlruc/forseti`).
 
-**Visibility rule (A1):** This repository is **public**. NEVER commit exported guardrails index files, guardrail text, or rationale here. All committed fixtures must be synthetic (`"guardrails_version": "0.0.0-synthetic"`).
+**Visibility rule (A1):** This repository is **public**. NEVER commit exported guardrails catalog files, guardrail text, or rationale here. All committed fixtures must be synthetic (`"guardrails_version": "0.0.0-synthetic"`).
 
 ## Pins
 
 - `docs/guardrails`: annotated tag `1.21.0` (`8dc0fe022d8a87232ed30ecd394295bd99d2864b`)
 - `.github/scaffold`: annotated tag `1.20.0` (`34a6801ce1fb5a65c2ee8b1ed45fb0bdb61a89a8`)
+- `pydevops`: `3.11.1` (`efef9824f9c61698334a5926b79017babaf1add7`)
+- `commondevops`: `v6.19.0` (`1a22d46de18ac1d0d427c708d455329da387fada`)
+- `containerdevops`: `6.15.0` (`d68ecd9aee85456463a8295e48d410ea66001779`)
 
 ## Delivery status
 
 | Item | Status |
 |------|--------|
 | Initial scaffold seed (`main`, `--archetype service`) | done |
-| P6 API, migrations, container, CI (`FRS-API-001`) | todo |
+| `FRS-API-001` API, Postgres 18 schema, OIDC ingest, container, CI | in-progress (local parity verified on `feature-api-v0-1-0`; awaiting P8.2 `web.lock` pin + release `v0.1.0`) |
 
 ## Verification
 
-```sh
-sh scripts/check-submodule-pins.sh
+```bash
+bash scripts/check-ci-local.sh
 ```
 
 ## Known pitfalls
 
-- `common-scaffold-verify.yml` reads private `docs/guardrails` via `packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}`.
-- GHCR CI images (`ci-lint`, `ci-python`, `ci-supply-chain`, `ci-container`) require **Manage Actions access (Read)** in GitHub Packages settings.
+- `pydevops` `3.11.1` runs `mypy . --strict --any-exprs-report` (`< 1.0 Any / 1K SLOC`), `radon` (`CC <= 8`, `MI >= 40`), and `interrogate` (`>= 95%`) across both `src/` and `tests/`. Keep test modules modular and use `forseti.jsonutil.loads_object` instead of `json.loads`.
+- `.syft.yaml` excludes `.devops` and `.venv` so `syft`/`pip-audit` evaluate only the application dependency lock.
+- Before `forseti-web` `v0.1.0` releases in P8.1, local Docker builds can inject built SPA assets via `docker build --build-context web-assets=../forseti-web/dist .`.
 
 ## Suggested next work
 
-- Approve `architect-critical` security review (`R4`), set `GUARDRAILS_READ_TOKEN` secret and GHCR access (`ci-lint`, `ci-python`, `ci-supply-chain`, `ci-container`).
-- Implement P6 API, Postgres 18 schema, OIDC ingest, container image, and CI (`feature-api-v0-1-0`).
+- Complete `forseti-web` (`FRW-WEB-001`) and P7 local end-to-end integration.
+- In P8.2, pin `web.lock` and `Dockerfile` `web-assets` stage to released `forseti-web` `v0.1.0`, merge PR, and release signed `ghcr.io/pirlruc/forseti:0.1.0`.
 
-*Last updated: 2026-12-08 — initialized repository from `github-scaffold` `1.20.0`.*
+*Last updated: 2026-12-08 — implemented `FRS-API-001` on `feature-api-v0-1-0`.*

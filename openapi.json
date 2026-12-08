@@ -1,0 +1,2450 @@
+{
+  "components": {
+    "schemas": {
+      "Body_upload_version_api_v1_admin_guardrail_versions_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_version_api_v1_admin_guardrail_versions_post",
+        "type": "object"
+      },
+      "CategoryItem": {
+        "description": "Guardrail category token and label.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "label"
+        ],
+        "title": "CategoryItem",
+        "type": "object"
+      },
+      "CurrentDeviationItem": {
+        "description": "One row from the current_deviations dashboard view.",
+        "properties": {
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "epic": {
+            "title": "Epic",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "gid": {
+            "title": "Gid",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "org_default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Default"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "repo_full_name": {
+            "title": "Repo Full Name",
+            "type": "string"
+          },
+          "repo_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Value"
+          },
+          "report_id": {
+            "title": "Report Id",
+            "type": "integer"
+          },
+          "report_received_at": {
+            "title": "Report Received At",
+            "type": "string"
+          },
+          "report_status": {
+            "title": "Report Status",
+            "type": "string"
+          },
+          "report_tag": {
+            "title": "Report Tag",
+            "type": "string"
+          },
+          "review": {
+            "title": "Review",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "report_id",
+          "repo_full_name",
+          "report_tag",
+          "report_received_at",
+          "report_status",
+          "gid",
+          "key",
+          "org_default",
+          "repo_value",
+          "why",
+          "owner",
+          "epic",
+          "approved_by",
+          "review",
+          "details",
+          "findings"
+        ],
+        "title": "CurrentDeviationItem",
+        "type": "object"
+      },
+      "DeviationChange": {
+        "description": "Represents a deviation present in both reports whose attributes changed.",
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/DeviationSummary"
+          },
+          "before": {
+            "$ref": "#/components/schemas/DeviationSummary"
+          },
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "gid": {
+            "title": "Gid",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          }
+        },
+        "required": [
+          "gid",
+          "key",
+          "before",
+          "after",
+          "changed_fields"
+        ],
+        "title": "DeviationChange",
+        "type": "object"
+      },
+      "DeviationSummary": {
+        "description": "Serialized deviation item used in report detail and diffs.",
+        "properties": {
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Details"
+          },
+          "epic": {
+            "title": "Epic",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "gid": {
+            "title": "Gid",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "org_default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Default"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "repo_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Value"
+          },
+          "review": {
+            "title": "Review",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "gid",
+          "key",
+          "org_default",
+          "repo_value",
+          "why",
+          "owner",
+          "epic",
+          "approved_by",
+          "review",
+          "details",
+          "findings"
+        ],
+        "title": "DeviationSummary",
+        "type": "object"
+      },
+      "DeviationsPage": {
+        "description": "Cursor-paginated list of current deviations.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CurrentDeviationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "DeviationsPage",
+        "type": "object"
+      },
+      "FacetBucket": {
+        "description": "Single facet value and matching count.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "FacetBucket",
+        "type": "object"
+      },
+      "FacetsResponse": {
+        "description": "Facet counts across pack, kind, language, and category.",
+        "properties": {
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "packs": {
+            "items": {
+              "$ref": "#/components/schemas/FacetBucket"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
+          "version_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Tag"
+          }
+        },
+        "required": [
+          "version_tag",
+          "packs",
+          "kinds",
+          "languages",
+          "categories"
+        ],
+        "title": "FacetsResponse",
+        "type": "object"
+      },
+      "FetchVersionRequest": {
+        "description": "Request body for POST /api/v1/admin/guardrail-versions/fetch.",
+        "properties": {
+          "tag": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "title": "FetchVersionRequest",
+        "type": "object"
+      },
+      "GuardrailDetailResponse": {
+        "description": "Full guardrail detail with thresholds, current deviations, and version history.",
+        "properties": {
+          "current_deviations": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailDeviationRef"
+            },
+            "title": "Current Deviations",
+            "type": "array"
+          },
+          "guardrail": {
+            "$ref": "#/components/schemas/GuardrailListItem"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailHistoryEntry"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "thresholds": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdItem"
+            },
+            "title": "Thresholds",
+            "type": "array"
+          }
+        },
+        "required": [
+          "guardrail",
+          "thresholds",
+          "current_deviations",
+          "history"
+        ],
+        "title": "GuardrailDetailResponse",
+        "type": "object"
+      },
+      "GuardrailDeviationRef": {
+        "description": "Current deviation reference shown on a guardrail detail page.",
+        "properties": {
+          "epic": {
+            "title": "Epic",
+            "type": "string"
+          },
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "org_default": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Default"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "repo_full_name": {
+            "title": "Repo Full Name",
+            "type": "string"
+          },
+          "repo_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Value"
+          },
+          "report_id": {
+            "title": "Report Id",
+            "type": "integer"
+          },
+          "report_tag": {
+            "title": "Report Tag",
+            "type": "string"
+          },
+          "review": {
+            "title": "Review",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_full_name",
+          "report_id",
+          "report_tag",
+          "key",
+          "org_default",
+          "repo_value",
+          "why",
+          "owner",
+          "epic",
+          "review",
+          "findings"
+        ],
+        "title": "GuardrailDeviationRef",
+        "type": "object"
+      },
+      "GuardrailHistoryEntry": {
+        "description": "Text snapshot of a guardrail across an imported version.",
+        "properties": {
+          "commit_sha": {
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "deprecated": {
+            "title": "Deprecated",
+            "type": "boolean"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "source_line": {
+            "title": "Source Line",
+            "type": "integer"
+          },
+          "source_path": {
+            "title": "Source Path",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version_tag",
+          "commit_sha",
+          "section",
+          "text",
+          "rationale",
+          "deprecated",
+          "source_path",
+          "source_line"
+        ],
+        "title": "GuardrailHistoryEntry",
+        "type": "object"
+      },
+      "GuardrailListItem": {
+        "description": "Guardrail search result row.",
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "deprecated": {
+            "title": "Deprecated",
+            "type": "boolean"
+          },
+          "gid": {
+            "title": "Gid",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "pack_dir": {
+            "title": "Pack Dir",
+            "type": "string"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "number"
+          },
+          "rationale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rationale"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          },
+          "source_line": {
+            "title": "Source Line",
+            "type": "integer"
+          },
+          "source_path": {
+            "title": "Source Path",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "version_tag": {
+            "title": "Version Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "gid",
+          "version_tag",
+          "pack_dir",
+          "kind",
+          "prefix",
+          "category",
+          "section",
+          "text",
+          "rationale",
+          "languages",
+          "deprecated",
+          "source_path",
+          "source_line",
+          "rank"
+        ],
+        "title": "GuardrailListItem",
+        "type": "object"
+      },
+      "GuardrailSearchPage": {
+        "description": "Cursor-paginated search response for guardrails.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GuardrailListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "version_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Tag"
+          }
+        },
+        "required": [
+          "version_tag",
+          "items",
+          "next_cursor"
+        ],
+        "title": "GuardrailSearchPage",
+        "type": "object"
+      },
+      "GuardrailVersionItem": {
+        "description": "Imported guardrails version summary.",
+        "properties": {
+          "commit_sha": {
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imported_at": {
+            "title": "Imported At",
+            "type": "string"
+          },
+          "index_sha256": {
+            "title": "Index Sha256",
+            "type": "string"
+          },
+          "is_latest": {
+            "title": "Is Latest",
+            "type": "boolean"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tag",
+          "commit_sha",
+          "index_sha256",
+          "imported_at",
+          "is_latest"
+        ],
+        "title": "GuardrailVersionItem",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "description": "Liveness response payload.",
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "ImportVersionResponse": {
+        "description": "Response body returned after importing or fetching a guardrails index.",
+        "properties": {
+          "commit_sha": {
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "guardrail_count": {
+            "title": "Guardrail Count",
+            "type": "integer"
+          },
+          "index_sha256": {
+            "title": "Index Sha256",
+            "type": "string"
+          },
+          "resolved_reports": {
+            "title": "Resolved Reports",
+            "type": "integer"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "version_id": {
+            "title": "Version Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version_id",
+          "tag",
+          "commit_sha",
+          "index_sha256",
+          "created",
+          "guardrail_count",
+          "resolved_reports"
+        ],
+        "title": "ImportVersionResponse",
+        "type": "object"
+      },
+      "IngestResponse": {
+        "description": "Response body returned by POST /api/v1/reports.",
+        "properties": {
+          "findings_summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Findings Summary",
+            "type": "object"
+          },
+          "report_id": {
+            "title": "Report Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_id",
+          "status",
+          "findings_summary"
+        ],
+        "title": "IngestResponse",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "description": "Credentials submitted to POST /api/v1/auth/login.",
+        "properties": {
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginResponse": {
+        "description": "Response returned on successful sign-in.",
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/UserView"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "title": "LoginResponse",
+        "type": "object"
+      },
+      "PackItem": {
+        "description": "Guardrail pack metadata.",
+        "properties": {
+          "dir": {
+            "title": "Dir",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "prefix": {
+            "title": "Prefix",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dir",
+          "prefix",
+          "kind",
+          "title",
+          "languages"
+        ],
+        "title": "PackItem",
+        "type": "object"
+      },
+      "ReadyResponse": {
+        "description": "Readiness response payload with verified migration revision.",
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "revision"
+        ],
+        "title": "ReadyResponse",
+        "type": "object"
+      },
+      "RepoSummary": {
+        "description": "Repository overview with latest tag, deviation count, and findings count.",
+        "properties": {
+          "deviation_count": {
+            "title": "Deviation Count",
+            "type": "integer"
+          },
+          "findings_count": {
+            "title": "Findings Count",
+            "type": "integer"
+          },
+          "first_seen": {
+            "title": "First Seen",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "github_repository_id": {
+            "title": "Github Repository Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_report_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Report At"
+          },
+          "latest_report_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Report Id"
+          },
+          "latest_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Status"
+          },
+          "latest_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Tag"
+          }
+        },
+        "required": [
+          "id",
+          "github_repository_id",
+          "full_name",
+          "first_seen",
+          "last_report_at",
+          "latest_report_id",
+          "latest_tag",
+          "latest_status",
+          "deviation_count",
+          "findings_count"
+        ],
+        "title": "RepoSummary",
+        "type": "object"
+      },
+      "ReportDetail": {
+        "description": "Full tag report metadata with all deviations and findings.",
+        "properties": {
+          "deviations": {
+            "items": {
+              "$ref": "#/components/schemas/DeviationSummary"
+            },
+            "title": "Deviations",
+            "type": "array"
+          },
+          "guardrails_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrails Commit"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "received_at": {
+            "title": "Received At",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "repo_full_name": {
+            "title": "Repo Full Name",
+            "type": "string"
+          },
+          "run_attempt": {
+            "title": "Run Attempt",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sha": {
+            "title": "Sha",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "workflow_ref": {
+            "title": "Workflow Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "repo_full_name",
+          "tag",
+          "sha",
+          "ref",
+          "workflow_ref",
+          "run_id",
+          "run_attempt",
+          "guardrails_commit",
+          "status",
+          "received_at",
+          "deviations"
+        ],
+        "title": "ReportDetail",
+        "type": "object"
+      },
+      "ReportDiffResponse": {
+        "description": "Deviation diff between base (`against`) and target report.",
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/DeviationSummary"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "base_report_id": {
+            "title": "Base Report Id",
+            "type": "integer"
+          },
+          "base_tag": {
+            "title": "Base Tag",
+            "type": "string"
+          },
+          "changed": {
+            "items": {
+              "$ref": "#/components/schemas/DeviationChange"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "removed": {
+            "items": {
+              "$ref": "#/components/schemas/DeviationSummary"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "target_report_id": {
+            "title": "Target Report Id",
+            "type": "integer"
+          },
+          "target_tag": {
+            "title": "Target Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "base_report_id",
+          "base_tag",
+          "target_report_id",
+          "target_tag",
+          "added",
+          "removed",
+          "changed"
+        ],
+        "title": "ReportDiffResponse",
+        "type": "object"
+      },
+      "ReportListItem": {
+        "description": "Summary of one tag report in repository history.",
+        "properties": {
+          "deviation_count": {
+            "title": "Deviation Count",
+            "type": "integer"
+          },
+          "findings_count": {
+            "title": "Findings Count",
+            "type": "integer"
+          },
+          "guardrails_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrails Commit"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "received_at": {
+            "title": "Received At",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "repo_full_name": {
+            "title": "Repo Full Name",
+            "type": "string"
+          },
+          "run_attempt": {
+            "title": "Run Attempt",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sha": {
+            "title": "Sha",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          },
+          "workflow_ref": {
+            "title": "Workflow Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "repo_full_name",
+          "tag",
+          "sha",
+          "ref",
+          "workflow_ref",
+          "run_id",
+          "run_attempt",
+          "guardrails_commit",
+          "status",
+          "received_at",
+          "deviation_count",
+          "findings_count"
+        ],
+        "title": "ReportListItem",
+        "type": "object"
+      },
+      "ThresholdItem": {
+        "description": "Threshold default attached to a guardrail or pack.",
+        "properties": {
+          "default_value": {
+            "title": "Default Value",
+            "type": "string"
+          },
+          "gid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gid"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "pack_dir": {
+            "title": "Pack Dir",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pack_dir",
+          "key",
+          "default_value",
+          "gid"
+        ],
+        "title": "ThresholdItem",
+        "type": "object"
+      },
+      "UserView": {
+        "description": "Public representation of an authenticated user.",
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "display_name"
+        ],
+        "title": "UserView",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Guardrails catalog browser and OIDC deviation tracker API.",
+    "title": "Forseti API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/admin/guardrail-versions": {
+      "post": {
+        "description": "Import a guardrails catalog index uploaded as a multipart JSON file.\n\nArgs:\n    request: Authenticated session request with CSRF header.\n    file: Uploaded JSON index file.\n\nReturns:\n    ImportVersionResponse JSON (201 created or 200 idempotent).",
+        "operationId": "upload_version_api_v1_admin_guardrail_versions_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_version_api_v1_admin_guardrail_versions_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportVersionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportVersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Version",
+        "tags": [
+          "guardrails"
+        ]
+      }
+    },
+    "/api/v1/admin/guardrail-versions/fetch": {
+      "post": {
+        "description": "Fetch, verify SHA-256, and import a guardrails release from GitHub Releases.\n\nArgs:\n    body: Requested semantic version tag.\n    request: Authenticated session request with CSRF header.\n\nReturns:\n    ImportVersionResponse JSON (201 created or 200 idempotent).",
+        "operationId": "fetch_version_api_v1_admin_guardrail_versions_fetch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FetchVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportVersionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportVersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Fetch Version",
+        "tags": [
+          "guardrails"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "description": "Sign in with username and password and issue session + CSRF cookies.\n\nArgs:\n    body: Submitted username and password.\n    request: Incoming FastAPI request.\n\nReturns:\n    JSONResponse with user profile and cookies, or RFC 9457 error.",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Revoke the active session and clear cookies.\n\nArgs:\n    request: Incoming FastAPI request.\n\nReturns:\n    Empty 204 response or RFC 9457 error.",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Return the currently authenticated user profile.\n\nArgs:\n    request: Incoming FastAPI request.\n\nReturns:\n    UserView JSON response or 401 problem response.",
+        "operationId": "me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/categories": {
+      "get": {
+        "description": "List guardrail categories for a version.\n\nArgs:\n    request: Authenticated HTTP request.\n    version: Optional version tag.\n\nReturns:\n    JSON list of CategoryItem objects.",
+        "operationId": "get_categories_api_v1_categories_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryItem"
+                  },
+                  "title": "Response Get Categories Api V1 Categories Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Categories",
+        "tags": [
+          "guardrails"
+        ]
+      }
+    },
+    "/api/v1/deviations": {
+      "get": {
+        "description": "List current deviations across all tracked repositories.\n\nArgs:\n    request: Incoming authenticated session request.\n    gid: Optional exact guardrail ID filter.\n    repo: Optional exact repository full_name filter.\n    finding: Optional finding token filter.\n    review_before: Optional inclusive review date cutoff.\n    cursor: Optional opaque pagination cursor.\n    limit: Maximum items per page (1..200).\n\nReturns:\n    Cursor-paginated DeviationsPage JSON response.",
+        "operationId": "get_deviations_api_v1_deviations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "gid",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Gid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repo",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Repo"
+            }
+          },
+          {
+            "in": "query",
+            "name": "finding",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Finding"
+            }
+          },
+          {
+            "in": "query",
+            "name": "review_before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Review Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviationsPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Deviations",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/guardrail-versions": {
+      "get": {
+        "description": "List all imported guardrail versions.\n\nArgs:\n    request: Authenticated HTTP request.\n\nReturns:\n    JSON list of GuardrailVersionItem objects.",
+        "operationId": "get_versions_api_v1_guardrail_versions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GuardrailVersionItem"
+                  },
+                  "title": "Response Get Versions Api V1 Guardrail Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Versions",
+        "tags": [
+          "guardrails"
+        ]
+      }
+    },
+    "/api/v1/guardrails": {
+      "get": {
+        "description": "Search guardrails with ranking, filters, and cursor pagination.\n\nArgs:\n    request: Authenticated HTTP request.\n    q: Optional search query string.\n    pack: Optional pack directory filter.\n    kind: Optional pack kind (`language` or `domain`).\n    language: Optional language tag filter.\n    category: Optional category token filter.\n    version: Optional version tag (defaults to latest).\n    deprecated: Optional deprecated boolean filter.\n    cursor: Optional opaque continuation cursor.\n    limit: Maximum items per page (1..200).\n\nReturns:\n    GuardrailSearchPage JSON response.",
+        "operationId": "get_guardrails_api_v1_guardrails_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pack",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pack"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deprecated",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Deprecated"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailSearchPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Guardrails",
+        "tags": [
+          "guardrails"
+        ]
+      }
+    },
+    "/api/v1/guardrails/facets": {
+      "get": {
+        "description": "Return facet counts for packs, kinds, languages, and categories.\n\nArgs:\n    request: Authenticated HTTP request.\n    version: Optional version tag.\n    q: Optional search query string.\n\nReturns:\n    FacetsResponse JSON response.",
+        "operationId": "get_facets_api_v1_guardrails_facets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Facets",
+        "tags": [
+          "guardrails"
+        ]
+      }
+    },
+    "/api/v1/guardrails/{gid}": {
+      "get": {
+        "description": "Return guardrail detail, thresholds, deviating repos, and text history.\n\nArgs:\n    gid: Guardrail ID (e.g. `PY-TEST-002`).\n    request: Authenticated HTTP request.\n    version: Optional version tag.\n\nReturns:\n    GuardrailDetailResponse JSON or 404 problem.",
+        "operationId": "get_guardrail_api_v1_guardrails__gid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gid",
+            "required": true,
+            "schema": {
+              "title": "Gid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuardrailDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Guardrail",
+        "tags": [
+          "guardrails"
+        ]
+      }
+    },
+    "/api/v1/healthz": {
+      "get": {
+        "description": "Return 200 OK when the HTTP process is alive.\n\nReturns:\n    JSONResponse with status ok.",
+        "operationId": "healthz_api_v1_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Healthz",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/packs": {
+      "get": {
+        "description": "List guardrail packs for a version.\n\nArgs:\n    request: Authenticated HTTP request.\n    version: Optional version tag.\n\nReturns:\n    JSON list of PackItem objects.",
+        "operationId": "get_packs_api_v1_packs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PackItem"
+                  },
+                  "title": "Response Get Packs Api V1 Packs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Packs",
+        "tags": [
+          "guardrails"
+        ]
+      }
+    },
+    "/api/v1/readyz": {
+      "get": {
+        "description": "Verify Postgres connectivity and that Alembic schema is at head.\n\nReturns:\n    200 ReadyResponse when ready, or 503 problem+json when unready.",
+        "operationId": "readyz_api_v1_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readyz",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/reports": {
+      "post": {
+        "description": "Ingest a tag-time deviation report authenticated by GitHub Actions OIDC.\n\nArgs:\n    request: Incoming HTTP request with Bearer JWT and JSON body.\n\nReturns:\n    JSONResponse with status 201, 200, or 202, or RFC 9457 error.",
+        "operationId": "post_report_api_v1_reports_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponse"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Post Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/{report_id}": {
+      "get": {
+        "description": "Return full detail for one report.\n\nArgs:\n    report_id: Report primary key.\n    request: Incoming authenticated session request.\n\nReturns:\n    ReportDetail JSON response or 404 problem.",
+        "operationId": "get_report_api_v1_reports__report_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/reports/{report_id}/diff": {
+      "get": {
+        "description": "Compare deviations between baseline report (`against`) and `report_id`.\n\nArgs:\n    report_id: Target report primary key.\n    request: Incoming authenticated session request.\n    against: Baseline report primary key.\n\nReturns:\n    ReportDiffResponse JSON or 404 problem.",
+        "operationId": "diff_reports_api_v1_reports__report_id__diff_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "report_id",
+            "required": true,
+            "schema": {
+              "title": "Report Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "against",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Against",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDiffResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Diff Reports",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/repos": {
+      "get": {
+        "description": "List all tracked repositories with latest tag and counts.\n\nArgs:\n    request: Incoming authenticated session request.\n\nReturns:\n    JSON list of RepoSummary objects.",
+        "operationId": "get_repos_api_v1_repos_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RepoSummary"
+                  },
+                  "title": "Response Get Repos Api V1 Repos Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Repos",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/repos/{owner}/{name}": {
+      "get": {
+        "description": "Return summary metadata for a single repository.\n\nArgs:\n    owner: GitHub owner or organization.\n    name: Repository name.\n    request: Incoming authenticated session request.\n\nReturns:\n    RepoSummary JSON response or 404 problem.",
+        "operationId": "get_repo_api_v1_repos__owner___name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repo",
+        "tags": [
+          "reports"
+        ]
+      }
+    },
+    "/api/v1/repos/{owner}/{name}/reports": {
+      "get": {
+        "description": "Return tag report history for a repository newest first.\n\nArgs:\n    owner: GitHub owner or organization.\n    name: Repository name.\n    request: Incoming authenticated session request.\n\nReturns:\n    JSON list of ReportListItem or 404 problem.",
+        "operationId": "get_repo_reports_api_v1_repos__owner___name__reports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReportListItem"
+                  },
+                  "title": "Response Get Repo Reports Api V1 Repos  Owner   Name  Reports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repo Reports",
+        "tags": [
+          "reports"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,135 @@
+[build-system]
+build-backend = "setuptools.build_meta"
+requires = ["setuptools>=82.0.1", "wheel>=0.47.0"]
+
+[project]
+name = "forseti"
+version = "0.1.0"
+description = "Backend service for Forseti — engineering guardrails browser and deviation tracker."
+requires-python = ">=3.13"
+authors = [{ name = "pirlruc" }]
+license = "MIT"
+dependencies = [
+  "alembic>=1.16",
+  "argon2-cffi>=23.1",
+  "fastapi>=0.115",
+  "httpx>=0.28",
+  "jsonschema>=4.23",
+  "psycopg[binary]>=3.2",
+  "pydantic-settings>=2.7",
+  "PyJWT[crypto]>=2.10",
+  "python-multipart>=0.0.20",
+  "sqlalchemy>=2.0.40",
+  "uvicorn>=0.34",
+]
+
+[project.scripts]
+forseti = "forseti.cli:main"
+
+[dependency-groups]
+dev = [
+  "bandit[toml]==1.9.4",
+  "coverage[toml]>=7.13.5",
+  "hypothesis>=6.140",
+  "interrogate>=1.7.0",
+  "mypy>=1.20.2",
+  "openapi-spec-validator>=0.9.0",
+  "pip-audit>=2.9",
+  "pydoclint>=0.6",
+  "pylint>=3.0",
+  "pytest>=8.0",
+  "pytest-cov>=6.0",
+  "pyyaml>=6.0.2",
+  "radon>=6.0.1",
+  "ruff==0.15.12",
+  "types-jsonschema>=4.23",
+  "types-PyYAML>=6.0.12",
+]
+
+[tool.setuptools.package-data]
+forseti = ["py.typed", "schemas/*.json"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.interrogate]
+fail-under = 95
+ignore-init-method = true
+ignore-nested-functions = true
+ignore-private = true
+ignore-semiprivate = true
+exclude = [".venv", ".devops", "build", "dist", "migrations"]
+
+[tool.bandit]
+exclude_dirs = [".venv", ".devops", "build", "dist", "tests", "scripts", "docs", ".github", "migrations"]
+
+[tool.mypy]
+check_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_defs = true
+explicit_package_bases = true
+mypy_path = ["src", "tests", "scripts"]
+namespace_packages = true
+no_implicit_optional = true
+plugins = ["pydantic.mypy"]
+python_version = "3.13"
+show_error_codes = true
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+exclude = "(^\\.devops|^\\.venv|^migrations|^build|^dist|^docs|^\\.github)"
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "tests"]
+addopts = [
+  "--cov=forseti",
+  "--cov-branch",
+  "--cov-fail-under=95",
+  "--cov-report=term-missing",
+]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["forseti"]
+omit = ["tests/*", "scripts/*", "migrations/*"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint.main]
+ignore = [".venv", ".devops", "build", "dist", "migrations"]
+ignore-patterns = ["^env\\.py$", "^0001_.*\\.py$"]
+py-version = "3.13"
+source-roots = ["src", "tests", "."]
+
+[tool.pylint.messages_control]
+disable = ["too-few-public-methods", "unnecessary-ellipsis"]
+
+[tool.ruff]
+line-length = 100
+preview = true
+src = ["src", "tests"]
+target-version = "py313"
+extend-exclude = [".devops", ".venv", "migrations", "scripts", "docs"]
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ruff.lint]
+select = ["B", "C4", "C90", "D", "DOC", "E", "F", "I", "S", "SIM", "UP", "W"]
+ignore = ["D107"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+"scripts/**" = ["S101"]

@@ -1,8 +1,126 @@
 # Authored backlog for pirlruc/forseti-api.
+#
 # Schema: https://github.com/pirlruc/github-scaffold/blob/1.20.0/docs/issues-schema.md
+# Methodology: https://github.com/pirlruc/methodologies/tree/1.17.0/github-issue-adr
 
 milestones:
+  - name: Phase 1 — Foundation
+    description: Initial Forseti API, Postgres 18 schema, OIDC ingest, and signed runtime container
+    epics:
+      - id: FRS-API-001
+        status: done
+        title: Build Forseti API, Postgres 18 catalog/deviations store, OIDC ingest, and runtime image (v0.1.0)
+        decision: >-
+          In the context of serving an internal guardrails browser and tracking
+          tag-time consumer deviations (REL-PUB-007), facing the need to expose
+          automated report ingestion externally without exposing the interactive
+          UI or sharing database ownership across microservices, we decided to
+          ship a single FastAPI + PostgreSQL 18 service and container image
+          (ghcr.io/pirlruc/forseti) with dual-layer (method, path) Cloudflare
+          Tunnel gating, RS256 GitHub Actions OIDC verification, and static SPA
+          serving from a pinned forseti-web bundle, to achieve single-owner
+          transactional consistency and minimal operational footprint, accepting
+          strict middleware isolation and startup assertions for test overrides.
+        overview:
+          problem: >-
+            Guardrail releases and consumer deviation records need a searchable,
+            versioned PostgreSQL store, a zero-secret OIDC ingest endpoint safe
+            for narrow tunnel exposure, and a single hardened container image.
+          goal: >-
+            Deliver src/forseti/, Alembic migration 0001 on PostgreSQL 18,
+            OpenAPI 3.1 contract, 95%+ branch-covered tests (including OIDC
+            negative suite, migration replay, and Hypothesis properties),
+            hardened multi-stage Dockerfile (< 300 MB, dive >= 95%), and CI/release
+            pipelines.
+        acceptance_criteria:
+          - PostgreSQL 18 schema and Alembic migration 0001 pass upgrade -> downgrade -> upgrade replay with pg_trgm, generated tsvector search, and current_deviations view
+          - OIDC ingest enforces 256 KiB header/stream body cap, IP and repository rate limits, RS256 JWKS verification, owner and tag policy, claims-win consistency, transactional jti replay cache, and 201/200/202/409 semantics
+          - TunnelScopeGate rejects non-allowlisted (method, path) requests carrying Cf-Connecting-Ip, CF-Ray, or CDN-Loop with 404 problem+json
+          - Interactive auth uses Argon2id, HMAC-SHA256 session and CSRF tokens, lockout throttling, and redacted JSON logging
+          - Offline pytest suite meets 95% branch coverage, mypy strict (< 1.0 Any / 1K SLOC), radon, interrogate, pydoclint, bandit, and synthetic-only fixture hygiene
+          - Multi-stage container image runs as uid 10001 under 300 MB with >= 95% dive efficiency, passes container-structure-test, compose smoke, and OWASP ZAP baseline
+        guardrail_refs:
+          - REL-PUB-007
+          - APP-HTTP-001
+          - APP-HTTP-004
+          - APP-LOG-001
+          - APP-PAGE-001
+          - APP-PARSE-001
+          - APP-SQL-001
+          - PY-TEST-002
+          - PY-CPLX-001
+          - PY-CPLX-002
+          - PY-DOC-001
+          - DOCKER-BUILD-001
+          - DOCKER-PERF-001
+          - DOCKER-COMPOSE-001
+          - DOCKER-COMPOSE-008
+          - CI-008
+          - CI-034
+          - SC-SIGN-001
+        tasks:
+          - id: FRS-API-001-T1
+            status: done
+            title: Implement PostgreSQL 18 schema, Alembic migration, catalog search, and admin import/fetch
+            instructions:
+              files:
+                - alembic.ini
+                - migrations/
+                - src/forseti/models/
+                - src/forseti/guardrails/
+                - src/forseti/db.py
+                - src/forseti/cli.py
+            verification:
+              - uv run pytest tests/test_catalog_and_dashboard.py tests/test_migrations_cli_properties.py
+            guardrail_refs:
+              - APP-SQL-001
+              - APP-PAGE-001
+              - APP-PARSE-001
+              - PY-TEST-002
+          - id: FRS-API-001-T2
+            status: done
+            title: Implement OIDC report ingest, tunnel gate, interactive session/CSRF auth, and OpenAPI 3.1 contract
+            instructions:
+              files:
+                - src/forseti/auth/
+                - src/forseti/oidc/
+                - src/forseti/reports/
+                - src/forseti/app.py
+                - openapi.json
+                - tests/
+            verification:
+              - uv run pytest --cov=forseti --cov-branch --cov-fail-under=95
+            guardrail_refs:
+              - REL-PUB-007
+              - APP-HTTP-001
+              - APP-HTTP-004
+              - APP-LOG-001
+              - PY-TEST-002
+              - PY-CPLX-001
+          - id: FRS-API-001-T3
+            status: done
+            title: Build hardened multi-stage container image, Compose stacks, local parity, and CI/release workflows
+            instructions:
+              files:
+                - Dockerfile
+                - container-structure-test.yaml
+                - compose.yaml
+                - docker-compose.test.yml
+                - docker-compose.dast.yml
+                - .github/workflows/ci.yml
+                - .github/workflows/release.yml
+                - scripts/check-ci-local.sh
+                - scripts/check-ci-docker.sh
+            verification:
+              - bash scripts/check-ci-local.sh
+            guardrail_refs:
+              - DOCKER-BUILD-001
+              - DOCKER-PERF-001
+              - DOCKER-COMPOSE-001
+              - DOCKER-COMPOSE-008
+              - CI-008
+              - CI-034
+              - SC-SIGN-001
   - name: Continuous improvement
     description: Ongoing maintenance and process improvements
-
-epics: []
+    epics: []

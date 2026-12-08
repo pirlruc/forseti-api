@@ -1,0 +1,19 @@
+# Ephemeral Postgres 18 test database (local fixture only, never production).
+services:
+  postgres:
+    image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    restart: "no"
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: forseti
+      POSTGRES_PASSWORD: forseti-test-password
+      POSTGRES_DB: forseti
+    ports:
+      - "127.0.0.1:54330:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forseti -d forseti"]
+      interval: 2s
+      timeout: 5s
+      retries: 20

@@ -10,7 +10,6 @@ further out than ``lint_exception_max_days``.
 
 from __future__ import annotations
 
-import argparse
 import datetime as dt
 import sys
 from pathlib import Path
@@ -103,27 +102,52 @@ def evaluate(
     return problems, advisories
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    """Return the CLI argument parser."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", required=True, help="Git ref to diff against")
-    parser.add_argument("--root", type=Path, default=Path("."))
-    parser.add_argument(
-        "--exempt",
-        action="append",
-        default=[],
-        help="Extra repo-relative path whose markers are not findings. Repeatable.",
-    )
-    return parser
+def _options(argv: list[str] | None) -> tuple[str, Path, list[str]]:
+    """Parse ``--base``, ``--root``, and repeated ``--exempt`` flags without ``Any``."""
+    items = list(sys.argv[1:] if argv is None else argv)
+    base = ""
+    root = Path(".")
+    exempt: list[str] = []
+    index = 0
+    while index < len(items):
+        item = items[index]
+        nxt = items[index + 1] if index + 1 < len(items) else ""
+        if item in {"--help", "-h"}:
+            print(
+                "usage: check_suppressions.py --base REF [--root PATH] [--exempt PATH]",
+                file=sys.stderr,
+            )
+            raise SystemExit(0)
+        if item == "--base" and nxt:
+            base, index = nxt, index + 2
+        elif item.startswith("--base="):
+            base, index = item.removeprefix("--base="), index + 1
+        elif item == "--root" and nxt:
+            root, index = Path(nxt), index + 2
+        elif item.startswith("--root="):
+            root, index = Path(item.removeprefix("--root=")), index + 1
+        elif item == "--exempt" and nxt:
+            exempt.append(nxt)
+            index += 2
+        elif item.startswith("--exempt="):
+            exempt.append(item.removeprefix("--exempt="))
+            index += 1
+        else:
+            print(f"error: unknown argument: {item}", file=sys.stderr)
+            raise SystemExit(2)
+    if not base:
+        print("error: --base is required", file=sys.stderr)
+        raise SystemExit(2)
+    return base, root, exempt
 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry. Prints problems to stderr and advisories to stdout."""
-    args = _build_parser().parse_args(argv)
+    base, root, extra_exempt = _options(argv)
     exempt = set(_DEFAULT_EXEMPT)
-    exempt.update(args.exempt)
+    exempt.update(extra_exempt)
     try:
-        problems, advisories = evaluate(args.root.resolve(), args.base, exempt=exempt)
+        problems, advisories = evaluate(root.resolve(), base, exempt=exempt)
     except (RuntimeError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

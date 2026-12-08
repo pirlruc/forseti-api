@@ -1,0 +1,49 @@
+# Ephemeral DAST stack for OWASP ZAP baseline scan (CI and local parity only).
+services:
+  db:
+    image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    restart: "no"
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: forseti
+      POSTGRES_PASSWORD: forseti-dast-password
+      POSTGRES_DB: forseti
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U forseti -d forseti"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: "no"
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FORSETI_ENV: production
+      FORSETI_DATABASE_URL: postgresql+psycopg://forseti:forseti-dast-password@db:5432/forseti
+      FORSETI_OIDC_AUDIENCE: https://forseti-dast.example.invalid
+      FORSETI_SESSION_SECRET: dast-ephemeral-session-secret-32-bytes-minimum
+      FORSETI_COOKIE_SECURE: "true"
+      FORSETI_TRUSTED_PROXY: "false"
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/readyz', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      start_period: 10s
+      retries: 20

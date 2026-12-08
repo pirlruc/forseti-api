@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "guardrails_version": "0.0.0-synthetic",
+  "commit": "1111111111111111111111111111111111111111",
+  "packs": [
+    {
+      "dir": "python",
+      "prefix": "PY",
+      "kind": "language",
+      "title": "Synthetic Python Pack",
+      "languages": ["python"]
+    },
+    {
+      "dir": "ci",
+      "prefix": "SYN",
+      "kind": "domain",
+      "title": "Synthetic CI Pack",
+      "languages": ["ci"]
+    },
+    {
+      "dir": "docker",
+      "prefix": "DOC",
+      "kind": "domain",
+      "title": "Synthetic Docker Pack",
+      "languages": ["docker"]
+    }
+  ],
+  "categories": [
+    { "token": "TEST", "label": "Testing" },
+    { "token": "STYLE", "label": "Style" },
+    { "token": "DEP", "label": "Dependencies" }
+  ],
+  "guardrails": [
+    {
+      "id": "PY-TEST-002",
+      "pack": "python",
+      "kind": "language",
+      "prefix": "PY",
+      "category": "TEST",
+      "section": "Synthetic Coverage",
+      "text": "Synthetic coverage rule for automated testing only.",
+      "rationale": "Synthetic fixture rationale.",
+      "languages": ["python"],
+      "thresholds": [
+        { "key": "branch_coverage", "default": 95 }
+      ],
+      "source": { "path": "python/guardrails.md", "line": 12 },
+      "deprecated": false
+    },
+    {
+      "id": "PY-STYLE-001",
+      "pack": "python",
+      "kind": "language",
+      "prefix": "PY",
+      "category": "STYLE",
+      "section": "Synthetic Formatting",
+      "text": "Synthetic formatting rule for pagination testing.",
+      "languages": ["python"],
+      "thresholds": [],
+      "source": { "path": "python/guardrails.md", "line": 24 },
+      "deprecated": false
+    },
+    {
+      "id": "SYN-DEP-001",
+      "pack": "ci",
+      "kind": "domain",
+      "prefix": "SYN",
+      "category": "DEP",
+      "section": "Synthetic Deprecated",
+      "text": "Deprecated synthetic rule for finding checks.",
+      "languages": ["ci"],
+      "thresholds": [],
+      "source": { "path": "ci/guardrails.md", "line": 5 },
+      "deprecated": true
+    },
+    {
+      "id": "DOC-TEST-001",
+      "pack": "docker",
+      "kind": "domain",
+      "prefix": "DOC",
+      "category": "TEST",
+      "section": "Synthetic Container",
+      "text": "Synthetic container size rule for multi-pack search testing.",
+      "languages": ["docker"],
+      "thresholds": [
+        { "key": "image_max_size_mb", "default": 300 }
+      ],
+      "source": { "path": "docker/guardrails.md", "line": 9 },
+      "deprecated": false
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+# Signed container image + GitHub Release assets on annotated semver tags (REL-PUB-001, SC-SIGN-001).
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+# CI-002
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# CI-025
+permissions: {}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5 # CI-003
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Upload OpenAPI 3.1 contract for release signing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: |
+            openapi.json
+            schema/report-v1.schema.json
+          retention-days: 1 # CI-041
+
+  publish-image:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # CI-038: keyless cosign + provenance
+      attestations: write
+    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    with:
+      dockerfile: Dockerfile
+      image_name: forseti
+      platforms: linux/amd64,linux/arm64
+      sign: true
+      tag_latest: true
+      verify_platforms: true
+      structure_test_config: container-structure-test.yaml
+      image_title: forseti
+      image_description: Forseti engineering guardrails browser and OIDC deviation tracker
+      image_documentation: https://github.com/pirlruc/forseti-api#readme
+      image_url: https://github.com/pirlruc/forseti-api
+      blocking: true
+      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+
+  release-sign:
+    needs: [prepare, publish-image]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      tag: ${{ github.ref_name }}
+      release_artifact: release-assets
+      release_files: |
+        openapi.json
+        report-v1.schema.json
+      sign: true

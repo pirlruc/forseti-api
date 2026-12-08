@@ -1,0 +1,158 @@
+"""Deviation diff computation between two reports of the same repository."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+from forseti.models import Deviation
+
+
+class DeviationSummary(BaseModel):
+    """Serialized deviation item used in report detail and diffs."""
+
+    id: int
+    gid: str
+    key: str | None
+    org_default: str | None
+    repo_value: str | None
+    why: str
+    owner: str
+    epic: str
+    approved_by: str | None
+    review: str
+    details: str | None
+    findings: list[str]
+
+
+class DeviationChange(BaseModel):
+    """Represents a deviation present in both reports whose attributes changed."""
+
+    gid: str
+    key: str | None
+    before: DeviationSummary
+    after: DeviationSummary
+    changed_fields: list[str]
+
+
+class ReportDiffResponse(BaseModel):
+    """Deviation diff between base (`against`) and target report."""
+
+    base_report_id: int
+    base_tag: str
+    target_report_id: int
+    target_tag: str
+    added: list[DeviationSummary]
+    removed: list[DeviationSummary]
+    changed: list[DeviationChange]
+
+
+def to_summary(row: Deviation) -> DeviationSummary:
+    """Convert a Deviation ORM row into a DeviationSummary DTO.
+
+    Args:
+        row: Persisted Deviation row.
+
+    Returns:
+        DeviationSummary Pydantic model.
+    """
+    return DeviationSummary(
+        id=row.id,
+        gid=row.gid,
+        key=row.key,
+        org_default=row.org_default,
+        repo_value=row.repo_value,
+        why=row.why,
+        owner=row.owner,
+        epic=row.epic,
+        approved_by=row.approved_by,
+        review=row.review.isoformat(),
+        details=row.details,
+        findings=list(row.findings),
+    )
+
+
+def _identity(item: DeviationSummary) -> tuple[str, str]:
+    """Return stable comparison identity key for a deviation.
+
+    Args:
+        item: Deviation summary item.
+
+    Returns:
+        Tuple `(gid, key_or_empty)`.
+    """
+    return (item.gid, item.key or "")
+
+
+def _changed_fields(before: DeviationSummary, after: DeviationSummary) -> list[str]:
+    """Compare significant fields between two summaries.
+
+    Args:
+        before: Earlier report deviation summary.
+        after: Later report deviation summary.
+
+    Returns:
+        List of field names whose values changed.
+    """
+    pairs: tuple[tuple[str, object, object], ...] = (
+        ("org_default", before.org_default, after.org_default),
+        ("repo_value", before.repo_value, after.repo_value),
+        ("why", before.why, after.why),
+        ("owner", before.owner, after.owner),
+        ("epic", before.epic, after.epic),
+        ("approved_by", before.approved_by, after.approved_by),
+        ("review", before.review, after.review),
+        ("details", before.details, after.details),
+        ("findings", before.findings, after.findings),
+    )
+    return [name for name, left, right in pairs if left != right]
+
+
+def _find_changes(
+    base_map: dict[tuple[str, str], DeviationSummary],
+    target_map: dict[tuple[str, str], DeviationSummary],
+) -> list[DeviationChange]:
+    """Identify deviations present in both reports with modified attributes.
+
+    Args:
+        base_map: Keyed deviations from baseline report.
+        target_map: Keyed deviations from target report.
+
+    Returns:
+        List of DeviationChange entries.
+    """
+    changed: list[DeviationChange] = []
+    for key in sorted(base_map.keys() & target_map.keys()):
+        before = base_map[key]
+        after = target_map[key]
+        fields = _changed_fields(before, after)
+        if fields:
+            changed.append(
+                DeviationChange(
+                    gid=after.gid,
+                    key=after.key,
+                    before=before,
+                    after=after,
+                    changed_fields=fields,
+                )
+            )
+    return changed
+
+
+def compute_diff(
+    base_rows: list[Deviation],
+    target_rows: list[Deviation],
+) -> tuple[list[DeviationSummary], list[DeviationSummary], list[DeviationChange]]:
+    """Compute added, removed, and changed deviations between two reports.
+
+    Args:
+        base_rows: Deviations from the baseline (`against`) report.
+        target_rows: Deviations from the target report.
+
+    Returns:
+        Tuple `(added, removed, changed)`.
+    """
+    base_map = {_identity(s): s for s in (to_summary(r) for r in base_rows)}
+    target_map = {_identity(s): s for s in (to_summary(r) for r in target_rows)}
+    added = [target_map[k] for k in sorted(target_map.keys() - base_map.keys())]
+    removed = [base_map[k] for k in sorted(base_map.keys() - target_map.keys())]
+    return added, removed, _find_changes(base_map, target_map)
