@@ -24,7 +24,7 @@ RUN mkdir -p /rootfs/etc/apk /rootfs/tmp /rootfs/app \
         gdbm=1.26-r0 \
         libbz2=1.0.8-r6 \
         libcrypto3=3.5.10-r0 \
-        libffi=3.8.2-r1 \
+        libffi=3.8.3-r0 \
         libgcc=15.2.0-r9 \
         libncursesw=6.6_p20261114-r0 \
         libpanelw=6.6_p20261114-r0 \
