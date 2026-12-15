@@ -19,6 +19,7 @@ venv/
 coverage.xml
 htmlcov/
 .devops/
+.oasdiff/
 
 # Local runtime & built SPA assets
 .env
