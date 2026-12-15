@@ -23,5 +23,6 @@ htmlcov/
 # Local runtime & built SPA assets
 .env
 .env.*
+!.env.example
 web/
 *.log

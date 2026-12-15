@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/pirlruc/guardrails/schema/guardrail-deviations.schema.json",
+  "title": "Guardrail Deviations",
+  "description": "Schema for docs/guardrail-deviations.yml in consuming repositories.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deviations"],
+  "properties": {
+    "deviations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "why", "owner", "epic", "review"],
+        "dependentRequired": {
+          "org_default": ["key"],
+          "repo_value": ["key"]
+        },
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\\d{3}$"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "org_default": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "number" },
+              { "type": "boolean" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          },
+          "repo_value": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "number" },
+              { "type": "boolean" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          },
+          "why": {
+            "type": "string",
+            "minLength": 1
+          },
+          "epic": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "approved_by": {
+            "type": "string",
+            "minLength": 1
+          },
+          "review": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "details": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}

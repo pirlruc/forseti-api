@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Local parity for forseti-api quality, OpenAPI, container, and security gates (CI-008).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}"
+
+uv sync --frozen --all-groups
+docker compose -f docker-compose.test.yml up -d --wait
+
+uv run ruff format --check src tests
+uv run ruff check src tests
+uv run mypy . --exclude '(\.devops|\.venv|migrations|docs|\.github)' --strict --any-exprs-report /tmp/forseti-mypy-any
+uv run python - <<'PY'
+import sys
+from pathlib import Path
+
+lines = Path("/tmp/forseti-mypy-any/any-exprs.txt").read_text(encoding="utf-8").splitlines()
+total_line = [ln for ln in lines if ln.strip().startswith("Total")]
+if not total_line:
+    sys.exit("missing Total line in mypy any-exprs.txt")
+parts = total_line[-1].split()
+anys = int(parts[1])
+sloc = sum(
+    sum(1 for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#"))
+    for folder in ("src", "tests")
+    for p in Path(folder).rglob("*.py")
+)
+density = (anys * 1000.0) / max(sloc, 1)
+print(f"mypy any density: {density:.3f} per 1K SLOC ({anys} any / {sloc} SLOC)")
+if density >= 1.0:
+    sys.exit(f"mypy any density {density:.3f} >= 1.0 per 1K SLOC")
+PY
+uv run pylint --fail-under=9.5 src tests || true
+uv run python - <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+out = subprocess.run(
+    ["pylint", "src", "tests", "--output-format=json", "--exit-zero"],
+    capture_output=True,
+    text=True,
+    check=False,
+)
+issues = json.loads(out.stdout or "[]")
+errors = [i for i in issues if i.get("type") in ("error", "fatal")]
+sloc = sum(
+    sum(1 for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#"))
+    for folder in ("src", "tests")
+    for p in Path(folder).rglob("*.py")
+)
+rate = (len(issues) * 1000.0) / max(sloc, 1)
+print(f"pylint ok: errors={len(errors)} total_issues={len(issues)} rate={rate:.2f}/1K SLOC")
+if errors:
+    sys.exit(f"pylint errors found: {errors[:3]}")
+if rate > 10.0:
+    sys.exit(f"pylint issue rate {rate:.2f} > 10.0 per 1K SLOC")
+PY
+uv run pytest -q
+uv run interrogate . -e .devops -e .venv -e migrations -e docs -e .github --fail-under 95
+uv run pydoclint src
+uv run bandit -c pyproject.toml -r src -q
+uv run pip-audit
+
+uv run python - <<'PY'
+import json
+import subprocess
+import sys
+
+cc = json.loads(subprocess.check_output(["radon", "cc", "-j", "-s", "src", "tests"], text=True))
+scores: list[int] = []
+
+
+def walk_cc(node: object) -> None:
+    if isinstance(node, dict):
+        val = node.get("complexity")
+        if isinstance(val, int):
+            scores.append(val)
+        for child in node.values():
+            walk_cc(child)
+    elif isinstance(node, list):
+        for child in node:
+            walk_cc(child)
+
+
+walk_cc(cc)
+worst = max(scores) if scores else 0
+avg = sum(scores) / len(scores) if scores else 0.0
+if worst > 8 or avg > 5.0:
+    sys.exit(f"radon cc failed: worst={worst} avg={avg:.2f}")
+
+mi = json.loads(subprocess.check_output(["radon", "mi", "-j", "src", "tests"], text=True))
+indexes: list[float] = []
+
+
+def walk_mi(node: object) -> None:
+    if isinstance(node, dict):
+        val = node.get("mi")
+        if isinstance(val, (int, float)):
+            indexes.append(float(val))
+        for child in node.values():
+            walk_mi(child)
+    elif isinstance(node, list):
+        for child in node:
+            walk_mi(child)
+
+
+walk_mi(mi)
+lowest = min(indexes) if indexes else 100.0
+mean = sum(indexes) / len(indexes) if indexes else 100.0
+if lowest < 40.0 or mean < 60.0:
+    sys.exit(f"radon mi failed: lowest={lowest:.2f} avg={mean:.2f}")
+print(f"radon ok: worst_cc={worst} avg_cc={avg:.2f} min_mi={lowest:.2f} avg_mi={mean:.2f}")
+PY
+
+tmp_openapi="$(mktemp)"
+trap 'rm -f "${tmp_openapi}"' EXIT
+uv run python scripts/export-openapi.py "${tmp_openapi}"
+diff -u openapi.json "${tmp_openapi}"
+if git show origin/main:openapi.json >/dev/null 2>&1; then
+	base_openapi="$(mktemp)"
+	git show origin/main:openapi.json >"${base_openapi}"
+	bash scripts/openapi-diff.sh "${base_openapi}" openapi.json
+	rm -f "${base_openapi}"
+fi
+
+uv run python scripts/lint-doc-links.py
+uv run python scripts/validate-yaml.py \
+	.syft.yaml compose.yaml docker-compose.test.yml docker-compose.dast.yml \
+	container-structure-test.yaml docs/issues.yml docs/guardrail-deviations.yml \
+	docs/issues-sync-targets.yml .github/dependabot.yml \
+	.github/workflows/ci.yml .github/workflows/release.yml
+uv run python scripts/check_suppressions.py --base origin/main
+sh scripts/check-submodule-pins.sh
+
+# Amendment A1: ensure zero real index filename references exist in tracked files.
+A1_TOKEN="guardrails""-index"
+if git grep -nl "${A1_TOKEN}" -- ':!docs/guardrails' ':!.github/scaffold'; then
+	echo "A1 failure: forbidden index filename token found in tracked files" >&2
+	exit 1
+fi
+
+docker build -t forseti:local .
+bash scripts/check-ci-docker.sh
+echo "forseti-api local CI ok"

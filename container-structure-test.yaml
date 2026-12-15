@@ -1,0 +1,39 @@
+schemaVersion: "2.0.0"
+metadataTest:
+  user: "10001:10001"
+  exposedPorts: ["8000"]
+  entrypoint: ["/app/.venv/bin/forseti", "serve"]
+  envVars:
+    - key: PYTHONDONTWRITEBYTECODE
+      value: "1"
+    - key: PYTHONUNBUFFERED
+      value: "1"
+    - key: FORSETI_WEB_ROOT
+      value: "/app/web"
+commandTests:
+  - name: "non-root numeric uid 10001"
+    command: "python"
+    args: ["-c", "import os; print(os.getuid())"]
+    expectedOutput: ["10001"]
+  - name: "forseti cli installed"
+    command: "forseti"
+    args: []
+    exitCode: 2
+  - name: "no setuid or setgid files"
+    command: "python"
+    args:
+      - "-c"
+      - "import os, stat, sys; bad=[os.path.join(r,f) for r,_,fs in os.walk('/') if not r.startswith(('/proc','/sys','/dev')) for f in fs for p in [os.path.join(r,f)] if not os.path.islink(p) and (os.stat(p).st_mode & (stat.S_ISUID|stat.S_ISGID))]; sys.exit(1 if bad else 0)"
+fileExistenceTests:
+  - name: "forseti entrypoint present"
+    path: "/app/.venv/bin/forseti"
+    shouldExist: true
+  - name: "SPA index.html present"
+    path: "/app/web/index.html"
+    shouldExist: true
+  - name: "uv absent from runtime image"
+    path: "/usr/local/bin/uv"
+    shouldExist: false
+  - name: "shell absent from runtime image"
+    path: "/bin/sh"
+    shouldExist: false

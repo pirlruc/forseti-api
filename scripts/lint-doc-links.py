@@ -11,7 +11,6 @@ lint the wrong tree.
 
 from __future__ import annotations
 
-import argparse
 import os
 import re
 import subprocess
@@ -19,22 +18,25 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote
 
-SKIP_DIR_NAMES = {".git", "node_modules", "vendor"}
+SKIP_DIR_NAMES = {".git", ".venv", "node_modules", "vendor"}
 DOC_GLOBS = ("*.md", "*.mdc")
 FENCE_OPEN = re.compile(r"^(`{3,}|~{3,})")
 ABS_PREFIXES = ("http://", "https://", "mailto:", "tel:", "#")
 REF_DEF = re.compile(r"^\s*\[[^\]]+\]:\s+(\S+)")
 
 
-def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    """Parse CLI arguments."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--root",
-        type=Path,
-        help="Repository root to scan (overrides env and git detection)",
-    )
-    return parser.parse_args(argv)
+def cli_root(argv: list[str] | None) -> Path | None:
+    """Return ``--root`` when the caller passed one."""
+    items = list(sys.argv[1:] if argv is None else argv)
+    if "--help" in items or "-h" in items:
+        print("usage: lint-doc-links.py [--root PATH]", file=sys.stderr)
+        raise SystemExit(0)
+    for index, item in enumerate(items):
+        if item == "--root" and index + 1 < len(items):
+            return Path(items[index + 1])
+        if item.startswith("--root="):
+            return Path(item.removeprefix("--root="))
+    return None
 
 
 def git_toplevel(cwd: Path) -> Path | None:
@@ -270,8 +272,7 @@ def check_file(md_file: Path, root: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     """Lint relative links; return 0 on success, 1 on failures."""
-    args = parse_args(argv)
-    root = resolve_root(args.root)
+    root = resolve_root(cli_root(argv))
     doc_files = collect_doc_files(root)
     if not doc_files:
         print(f"ERROR: no markdown or Cursor-rule files found under {root}", file=sys.stderr)

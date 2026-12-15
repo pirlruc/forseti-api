@@ -1,0 +1,6 @@
+exclude:
+  - "**/.devops/**"
+  - "**/.venv/**"
+  - "**/.git/**"
+  - "**/.oasdiff/**"
+  - "**/web/**"

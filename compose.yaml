@@ -1,0 +1,83 @@
+# Production-shaped Forseti stack (DOCKER-COMPOSE-001..008).
+# Copy .env.example to .env and replace placeholder secrets before running.
+services:
+  db:
+    image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+    restart: unless-stopped
+    user: "70:70"
+    mem_limit: 512m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-forseti}
+      POSTGRES_HOST_AUTH_METHOD: ${POSTGRES_HOST_AUTH_METHOD:-trust}
+      POSTGRES_DB: ${POSTGRES_DB:-forseti}
+    tmpfs:
+      - /var/lib/postgresql:uid=70,gid=70
+      - /var/run/postgresql:uid=70,gid=70
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-forseti} -d $${POSTGRES_DB:-forseti}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    mem_limit: 512m
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FORSETI_ENV: ${FORSETI_ENV:-production}
+      FORSETI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-forseti}@db:5432/${POSTGRES_DB:-forseti}
+      FORSETI_OIDC_AUDIENCE: ${FORSETI_OIDC_AUDIENCE:-https://forseti-ingest.example.invalid}
+      FORSETI_ALLOWED_OWNERS: ${FORSETI_ALLOWED_OWNERS:-pirlruc}
+      FORSETI_PUBLIC_PATHS: ${FORSETI_PUBLIC_PATHS:-POST:/api/v1/reports,GET:/api/v1/healthz}
+      FORSETI_SESSION_SECRET: ${FORSETI_SESSION_SECRET:-change-me-in-env-file-at-least-32-bytes-long}
+      FORSETI_COOKIE_SECURE: ${FORSETI_COOKIE_SECURE:-true}
+      FORSETI_TRUSTED_PROXY: ${FORSETI_TRUSTED_PROXY:-false}
+      FORSETI_GUARDRAILS_REPO: ${FORSETI_GUARDRAILS_REPO:-pirlruc/guardrails}
+      FORSETI_GUARDRAILS_TOKEN:
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/readyz', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      start_period: 15s
+      retries: 20
+
+  tunnel:
+    image: cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    profiles:
+      - tunnel
+    restart: unless-stopped
+    mem_limit: 128m
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN:
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "cloudflared", "version"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

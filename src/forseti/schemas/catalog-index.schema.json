@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://forseti.local/schemas/catalog-index.schema.json",
+  "title": "Guardrails Catalog Index",
+  "description": "Deterministic machine-readable index of packs, categories, guardrails, and thresholds.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "guardrails_version",
+    "commit",
+    "packs",
+    "categories",
+    "guardrails"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "guardrails_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "packs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["dir", "prefix", "kind", "title", "languages"],
+        "properties": {
+          "dir": { "type": "string", "minLength": 1 },
+          "prefix": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*$" },
+          "kind": { "type": "string", "enum": ["language", "domain"] },
+          "title": { "type": "string", "minLength": 1 },
+          "languages": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["token", "label"],
+        "properties": {
+          "token": { "type": "string", "minLength": 1 },
+          "label": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "guardrails": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "pack",
+          "kind",
+          "prefix",
+          "category",
+          "section",
+          "text",
+          "languages",
+          "thresholds",
+          "source",
+          "deprecated"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*-\\d{3}$"
+          },
+          "pack": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "enum": ["language", "domain"] },
+          "prefix": { "type": "string", "pattern": "^[A-Z][A-Z0-9]*$" },
+          "category": { "type": "string", "minLength": 1 },
+          "section": { "type": "string", "minLength": 1 },
+          "text": { "type": "string", "minLength": 1 },
+          "rationale": { "type": "string", "minLength": 1 },
+          "languages": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "thresholds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["key", "default"],
+              "properties": {
+                "key": { "type": "string", "minLength": 1 },
+                "default": {
+                  "oneOf": [
+                    { "type": "string" },
+                    { "type": "number" },
+                    { "type": "boolean" },
+                    { "type": "array", "items": { "type": "string" } }
+                  ]
+                }
+              }
+            }
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "line"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "line": { "type": "integer", "minimum": 1 }
+            }
+          },
+          "deprecated": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}
