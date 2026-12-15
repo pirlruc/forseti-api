@@ -101,7 +101,7 @@ def create_app(
 
     app = FastAPI(
         title="Forseti API",
-        version="0.1.1",
+        version="0.1.2",
         description="Guardrails catalog browser and OIDC deviation tracker API.",
         docs_url=None,
         redoc_url=None,
