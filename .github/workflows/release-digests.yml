@@ -1,0 +1,23 @@
+# Append container image digest table when a GitHub Release is published (REL-PUB-005).
+name: release-digests
+
+on:
+  release:
+    types: [published]
+
+# CI-002
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+# CI-025
+permissions: {}
+
+jobs:
+  release-digests:
+    permissions:
+      contents: write
+      packages: read
+    uses: pirlruc/commondevops/.github/workflows/common-release-digests.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      images: ghcr.io/pirlruc/forseti

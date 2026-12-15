@@ -2,8 +2,9 @@
 name: release
 
 on:
-  release:
-    types: [published]
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
 
 # CI-002
 concurrency:
@@ -79,19 +80,10 @@ jobs:
       attestations: write
     uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
     with:
-      tag: ${{ github.event.release.tag_name }}
+      tag: ${{ github.ref_name }}
       release_artifact: release-assets
       release_files: |
         openapi.json
         report-v1.schema.json
         forseti-sbom.cdx.json
       sign: true
-
-  release-digests:
-    needs: [publish-image, release-sign]
-    permissions:
-      contents: write
-      packages: read
-    uses: pirlruc/commondevops/.github/workflows/common-release-digests.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
-    with:
-      images: ghcr.io/pirlruc/forseti
