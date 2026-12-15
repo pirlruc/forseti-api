@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
+### Fixed
+
+- Trigger `release.yml` on `release: published` and remove unsupported `tag` and `scripts_ref` inputs from `common-release-digests.yml` so release image, SBOM, cosign, and digest publishing complete cleanly.
+
 ## [0.2.0] - 2026-12-15
 
 ### Security
