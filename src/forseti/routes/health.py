@@ -31,6 +31,7 @@ class _HealthController:
     def __init__(self, settings: Settings, engine: Engine) -> None:
         self._settings = settings
         self._engine = engine
+        self._expected_head = expected_head_revision(self._settings.database_url)
 
     def healthz(self) -> Response:
         """Return 200 OK when the HTTP process is alive.
@@ -50,7 +51,7 @@ class _HealthController:
             with self._engine.connect() as conn:
                 conn.execute(text("SELECT 1"))
             current = current_db_revision(self._engine)
-            expected = expected_head_revision(self._settings.database_url)
+            expected = self._expected_head
         except (SQLAlchemyError, OSError):
             return problem(503, "not_ready", "Database is unreachable.")
         if current != expected:

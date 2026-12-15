@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from datetime import date, datetime
 
 from sqlalchemy import select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from forseti.models import Deviation, Guardrail, GuardrailVersion, Repo, Report, Threshold
@@ -82,22 +85,45 @@ def _upsert_repo(db: Session, claims: OidcClaims, now: datetime) -> Repo:
 
     Returns:
         Managed Repo ORM row.
+
+    Raises:
+        OidcError: When the repository row cannot be loaded after upsert.
     """
-    repo = db.scalar(select(Repo).where(Repo.github_repository_id == claims.repository_id))
-    if repo is None:
-        repo = Repo(
+    stmt = (
+        pg_insert(Repo)
+        .values(
             github_repository_id=claims.repository_id,
             full_name=claims.repository,
             first_seen=now,
             last_report_at=now,
         )
-        db.add(repo)
-        db.flush()
-    else:
-        repo.full_name = claims.repository
-        repo.last_report_at = now
-        db.flush()
+        .on_conflict_do_update(
+            index_elements=[Repo.github_repository_id],
+            set_={"full_name": claims.repository, "last_report_at": now},
+        )
+        .returning(Repo.id)
+    )
+    repo_id = db.execute(stmt).scalar_one()
+    repo = db.get(Repo, repo_id)
+    if repo is None:
+        raise OidcError("claim_mismatch", "Repository row missing after upsert.")
     return repo
+
+
+def _purge_expired_jti_batch(db: Session, now: datetime) -> None:
+    """Opportunistically delete up to 50 expired oidc_jti rows.
+
+    Args:
+        db: Active database session.
+        now: Current UTC timestamp.
+    """
+    db.execute(
+        text(
+            "DELETE FROM oidc_jti WHERE jti IN "
+            "(SELECT jti FROM oidc_jti WHERE exp < :cutoff LIMIT 50)"
+        ),
+        {"cutoff": now},
+    )
 
 
 def _parse_deviations(payload: dict[str, object]) -> list[DeviationInput]:
@@ -286,10 +312,14 @@ def ingest_report(
 
     Raises:
         OidcError: On replayed jti (401) or immutable tag conflict (409).
+        IntegrityError: When concurrent report insertion fails outside conflict handling.
     """
-    payload_sha256 = hashlib.sha256(raw_body).hexdigest()
+    _ = raw_body
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    payload_sha256 = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     try:
         _consume_jti(db, claims)
+        _purge_expired_jti_batch(db, now)
         repo = _upsert_repo(db, claims, now)
         existing = db.scalar(
             select(Report).where(
@@ -301,17 +331,30 @@ def ingest_report(
         if existing is not None:
             outcome = _existing_outcome(db, existing, payload_sha256)
         else:
-            outcome = _create_new_report(
-                db,
-                _NewReportInput(
-                    repo_id=repo.id,
-                    claims=claims,
-                    payload=payload,
-                    payload_sha256=payload_sha256,
-                    now=now,
-                    today=now.date(),
-                ),
-            )
+            try:
+                with db.begin_nested():
+                    outcome = _create_new_report(
+                        db,
+                        _NewReportInput(
+                            repo_id=repo.id,
+                            claims=claims,
+                            payload=payload,
+                            payload_sha256=payload_sha256,
+                            now=now,
+                            today=now.date(),
+                        ),
+                    )
+            except IntegrityError:
+                existing = db.scalar(
+                    select(Report).where(
+                        Report.repo_id == repo.id,
+                        Report.tag == claims.tag,
+                        Report.sha == claims.sha,
+                    )
+                )
+                if existing is None:
+                    raise
+                outcome = _existing_outcome(db, existing, payload_sha256)
         db.commit()
         return outcome
     except OidcError:

@@ -132,15 +132,13 @@ class _GuardrailsController:
     def get_facets(
         self,
         request: Request,
-        version: str | None = None,
-        q: str | None = None,
+        params: Annotated[SearchFilters, Query()],
     ) -> Response:
         """Return facet counts for packs, kinds, languages, and categories.
 
         Args:
             request: Authenticated HTTP request.
-            version: Optional version tag.
-            q: Optional search query string.
+            params: Active search and facet filter parameters.
 
         Returns:
             FacetsResponse JSON response.
@@ -148,7 +146,7 @@ class _GuardrailsController:
         with self._sessions() as db:
             if authenticate_request(request, db, self._settings) is None:
                 return coded("unauthenticated")
-            facets = compute_facets(db, version_tag=version, q=q)
+            facets = compute_facets(db, filters=params)
         return json_model(facets, status_code=200)
 
     def get_guardrail(
@@ -236,13 +234,13 @@ class _GuardrailsController:
         Returns:
             ImportVersionResponse JSON (201 created or 200 idempotent).
         """
+        raw = await file.read(_MAX_INDEX_UPLOAD_BYTES + 1)
+        if len(raw) > _MAX_INDEX_UPLOAD_BYTES:
+            return coded("body_too_large")
         with self._sessions() as db:
             _, err = require_auth_and_csrf(request, db, self._settings)
             if err is not None:
                 return err
-            raw = await file.read(_MAX_INDEX_UPLOAD_BYTES + 1)
-            if len(raw) > _MAX_INDEX_UPLOAD_BYTES:
-                return coded("body_too_large")
             try:
                 result = import_index_bytes(db, raw)
             except ImportErrorDetail as exc:

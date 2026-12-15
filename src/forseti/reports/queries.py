@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import base64
 import json
-from dataclasses import dataclass
-from datetime import date
+from collections import defaultdict
+from collections.abc import Sequence
+from datetime import UTC, date, datetime, timedelta
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, func, literal, select
 from sqlalchemy.orm import Session
 
 from forseti.jsonutil import decode_cursor_object
-from forseti.models import CurrentDeviationView, Deviation, Repo, Report
+from forseti.models import CurrentDeviationView, Deviation, GuardrailVersion, Repo, Report
 from forseti.reports.diff import (
     DeviationFields,
     DeviationSummary,
@@ -50,6 +52,7 @@ class ReportListItem(BaseModel):
     run_id: str
     run_attempt: str
     guardrails_commit: str | None
+    guardrails_version_tag: str | None = None
     status: str
     received_at: str
     deviation_count: int
@@ -68,6 +71,7 @@ class ReportDetail(BaseModel):
     run_id: str
     run_attempt: str
     guardrails_commit: str | None
+    guardrails_version_tag: str | None = None
     status: str
     received_at: str
     deviations: list[DeviationSummary]
@@ -87,8 +91,41 @@ class CurrentDeviationItem(DeviationFields):
 class DeviationsPage(BaseModel):
     """Cursor-paginated list of current deviations."""
 
+    total: int = 0
     items: list[CurrentDeviationItem]
     next_cursor: str | None
+
+
+def _utc_today() -> date:
+    """Return the current UTC calendar date.
+
+    Returns:
+        Current UTC date.
+    """
+    return datetime.now(UTC).date()
+
+
+def _effective_findings(
+    stored_findings: Sequence[str],
+    review_date: date,
+    today: date,
+) -> list[str]:
+    """Re-evaluate time-dependent review findings against today's UTC date.
+
+    Args:
+        stored_findings: Findings stored at ingest time.
+        review_date: Deviation review deadline date.
+        today: Current UTC date.
+
+    Returns:
+        Effective finding codes for today.
+    """
+    out = [f for f in stored_findings if f not in {"review_expired", "review_due_30d"}]
+    if review_date < today:
+        out.append("review_expired")
+    elif (review_date - today).days <= 30:
+        out.append("review_due_30d")
+    return out
 
 
 def encode_id_cursor(last_id: int) -> str:
@@ -123,28 +160,24 @@ def decode_id_cursor(cursor: str) -> int:
     return id_val
 
 
-def _repo_summary_from_row(db: Session, repo: Repo) -> RepoSummary:
-    """Build RepoSummary by inspecting the repository's latest report.
+def _build_repo_summary(
+    repo: Repo,
+    latest: Report | None,
+    devs: Sequence[Deviation],
+    today: date,
+) -> RepoSummary:
+    """Build RepoSummary from preloaded latest report and deviations.
 
     Args:
-        db: Active database session.
         repo: Persisted Repo row.
+        latest: Latest Report row for the repository, if any.
+        devs: Deviations belonging to the latest report.
+        today: Current UTC date.
 
     Returns:
         Populated RepoSummary DTO.
     """
-    latest = db.scalar(
-        select(Report)
-        .where(Report.repo_id == repo.id)
-        .order_by(Report.received_at.desc(), Report.id.desc())
-        .limit(1)
-    )
-    dev_count = 0
-    finding_count = 0
-    if latest is not None:
-        devs = db.scalars(select(Deviation).where(Deviation.report_id == latest.id)).all()
-        dev_count = len(devs)
-        finding_count = sum(len(d.findings) for d in devs)
+    finding_count = sum(len(_effective_findings(d.findings, d.review, today)) for d in devs)
     return RepoSummary(
         id=repo.id,
         github_repository_id=repo.github_repository_id,
@@ -154,7 +187,7 @@ def _repo_summary_from_row(db: Session, repo: Repo) -> RepoSummary:
         latest_report_id=latest.id if latest is not None else None,
         latest_tag=latest.tag if latest is not None else None,
         latest_status=latest.status if latest is not None else None,
-        deviation_count=dev_count,
+        deviation_count=len(devs),
         findings_count=finding_count,
     )
 
@@ -169,7 +202,29 @@ def list_repos(db: Session) -> list[RepoSummary]:
         List of RepoSummary items.
     """
     repos = db.scalars(select(Repo).order_by(Repo.full_name.asc())).all()
-    return [_repo_summary_from_row(db, repo) for repo in repos]
+    if not repos:
+        return []
+    latest_rows = db.scalars(
+        select(Report)
+        .prefix_with("DISTINCT ON (reports.repo_id)")
+        .order_by(Report.repo_id.asc(), Report.received_at.desc(), Report.id.desc())
+    ).all()
+    latest_by_repo = {r.repo_id: r for r in latest_rows}
+    report_ids = [r.id for r in latest_rows]
+    devs_by_report: dict[int, list[Deviation]] = defaultdict(list)
+    if report_ids:
+        for dev in db.scalars(select(Deviation).where(Deviation.report_id.in_(report_ids))).all():
+            devs_by_report[dev.report_id].append(dev)
+    today = _utc_today()
+    return [
+        _build_repo_summary(
+            repo,
+            latest_by_repo.get(repo.id),
+            devs_by_report.get(latest_by_repo[repo.id].id, []) if repo.id in latest_by_repo else [],
+            today,
+        )
+        for repo in repos
+    ]
 
 
 def get_repo_by_name(db: Session, full_name: str) -> RepoSummary | None:
@@ -183,7 +238,75 @@ def get_repo_by_name(db: Session, full_name: str) -> RepoSummary | None:
         RepoSummary when found, otherwise None.
     """
     repo = db.scalar(select(Repo).where(Repo.full_name == full_name))
-    return _repo_summary_from_row(db, repo) if repo is not None else None
+    if repo is None:
+        return None
+    latest = db.scalar(
+        select(Report)
+        .where(Report.repo_id == repo.id)
+        .order_by(Report.received_at.desc(), Report.id.desc())
+        .limit(1)
+    )
+    devs = (
+        db.scalars(select(Deviation).where(Deviation.report_id == latest.id)).all()
+        if latest is not None
+        else []
+    )
+    return _build_repo_summary(repo, latest, devs, _utc_today())
+
+
+def _load_version_tags(db: Session, reports: Sequence[Report]) -> dict[int, str]:
+    """Batch-load GuardrailVersion tags referenced by a list of reports.
+
+    Args:
+        db: Active database session.
+        reports: Report ORM rows.
+
+    Returns:
+        Mapping from version_id to tag string.
+    """
+    version_ids = {r.guardrails_version_id for r in reports if r.guardrails_version_id is not None}
+    if not version_ids:
+        return {}
+    rows = db.scalars(select(GuardrailVersion).where(GuardrailVersion.id.in_(version_ids))).all()
+    return {ver.id: ver.tag for ver in rows}
+
+
+def _to_report_list_item(
+    repo_full_name: str,
+    report: Report,
+    devs: Sequence[Deviation],
+    version_tags: dict[int, str],
+    today: date,
+) -> ReportListItem:
+    """Build a ReportListItem DTO from a report and its preloaded deviations.
+
+    Args:
+        repo_full_name: Repository full name.
+        report: Report ORM row.
+        devs: Deviations belonging to the report.
+        version_tags: Preloaded GuardrailVersion id-to-tag map.
+        today: Current UTC date.
+
+    Returns:
+        Populated ReportListItem DTO.
+    """
+    ver_id = report.guardrails_version_id
+    return ReportListItem(
+        id=report.id,
+        repo_full_name=repo_full_name,
+        tag=report.tag,
+        sha=report.sha,
+        ref=report.ref,
+        workflow_ref=report.workflow_ref,
+        run_id=report.run_id,
+        run_attempt=report.run_attempt,
+        guardrails_commit=report.guardrails_commit,
+        guardrails_version_tag=version_tags.get(ver_id) if ver_id is not None else None,
+        status=report.status,
+        received_at=report.received_at.isoformat(),
+        deviation_count=len(devs),
+        findings_count=sum(len(_effective_findings(d.findings, d.review, today)) for d in devs),
+    )
 
 
 def list_repo_reports(db: Session, full_name: str) -> list[ReportListItem] | None:
@@ -204,27 +327,24 @@ def list_repo_reports(db: Session, full_name: str) -> list[ReportListItem] | Non
         .where(Report.repo_id == repo.id)
         .order_by(Report.received_at.desc(), Report.id.desc())
     ).all()
-    items: list[ReportListItem] = []
-    for report in reports:
-        devs = db.scalars(select(Deviation).where(Deviation.report_id == report.id)).all()
-        items.append(
-            ReportListItem(
-                id=report.id,
-                repo_full_name=repo.full_name,
-                tag=report.tag,
-                sha=report.sha,
-                ref=report.ref,
-                workflow_ref=report.workflow_ref,
-                run_id=report.run_id,
-                run_attempt=report.run_attempt,
-                guardrails_commit=report.guardrails_commit,
-                status=report.status,
-                received_at=report.received_at.isoformat(),
-                deviation_count=len(devs),
-                findings_count=sum(len(d.findings) for d in devs),
-            )
+    if not reports:
+        return []
+    report_ids = [r.id for r in reports]
+    version_tags = _load_version_tags(db, reports)
+    devs_by_report: dict[int, list[Deviation]] = defaultdict(list)
+    for dev in db.scalars(select(Deviation).where(Deviation.report_id.in_(report_ids))).all():
+        devs_by_report[dev.report_id].append(dev)
+    today = _utc_today()
+    return [
+        _to_report_list_item(
+            repo.full_name,
+            report,
+            devs_by_report.get(report.id, []),
+            version_tags,
+            today,
         )
-    return items
+        for report in reports
+    ]
 
 
 def get_report_detail(db: Session, report_id: int) -> ReportDetail | None:
@@ -246,6 +366,19 @@ def get_report_detail(db: Session, report_id: int) -> ReportDetail | None:
     devs = db.scalars(
         select(Deviation).where(Deviation.report_id == report.id).order_by(Deviation.id.asc())
     ).all()
+    version_tag: str | None = None
+    if report.guardrails_version_id is not None:
+        ver = db.get(GuardrailVersion, report.guardrails_version_id)
+        version_tag = ver.tag if ver is not None else None
+    today = _utc_today()
+    summaries: list[DeviationSummary] = []
+    for dev in devs:
+        summary = to_summary(dev)
+        summaries.append(
+            summary.model_copy(
+                update={"findings": _effective_findings(summary.findings, dev.review, today)}
+            )
+        )
     return ReportDetail(
         id=report.id,
         repo_full_name=repo.full_name,
@@ -256,9 +389,10 @@ def get_report_detail(db: Session, report_id: int) -> ReportDetail | None:
         run_id=report.run_id,
         run_attempt=report.run_attempt,
         guardrails_commit=report.guardrails_commit,
+        guardrails_version_tag=version_tag,
         status=report.status,
         received_at=report.received_at.isoformat(),
-        deviations=[to_summary(d) for d in devs],
+        deviations=summaries,
     )
 
 
@@ -280,7 +414,7 @@ def get_report_diff(
     """
     target = db.get(Report, target_id)
     base = db.get(Report, against_id)
-    if target is None or base is None:
+    if target is None or base is None or target.repo_id != base.repo_id:
         return None
     base_rows = db.scalars(select(Deviation).where(Deviation.report_id == base.id)).all()
     target_rows = db.scalars(select(Deviation).where(Deviation.report_id == target.id)).all()
@@ -296,22 +430,50 @@ def get_report_diff(
     )
 
 
-@dataclass(frozen=True)
-class DeviationFilter:
+class DeviationFilter(BaseModel):
     """Filter parameters for querying current deviations."""
+
+    model_config = ConfigDict(frozen=True)
 
     gid: str | None = None
     repo: str | None = None
     finding: str | None = None
     review_before: date | None = None
+    review_after: date | None = None
+    sort: Literal["id_asc", "review_asc", "review_desc"] = "id_asc"
     after_id: int | None = None
 
 
-def _deviation_predicates(flt: DeviationFilter) -> list[ColumnElement[bool]]:
+def _finding_predicate(finding: str, today: date) -> ColumnElement[bool]:
+    """Build SQL predicate for a deviation finding filter.
+
+    Args:
+        finding: Finding code string.
+        today: Current UTC date.
+
+    Returns:
+        SQLAlchemy boolean predicate.
+    """
+    view = CurrentDeviationView
+    if finding == "review_expired":
+        return view.review < today
+    if finding == "review_due_30d":
+        return (view.review >= today) & (view.review <= today + timedelta(days=30))
+    return literal(finding) == func.any(view.findings)
+
+
+def _deviation_predicates(
+    flt: DeviationFilter,
+    today: date,
+    *,
+    include_cursor: bool = True,
+) -> list[ColumnElement[bool]]:
     """Build optional WHERE predicates for a current_deviations query.
 
     Args:
         flt: Deviation filter parameters.
+        today: Current UTC date for dynamic review findings.
+        include_cursor: Whether to include keyset cursor predicate.
 
     Returns:
         List of SQLAlchemy boolean column expressions.
@@ -323,10 +485,12 @@ def _deviation_predicates(flt: DeviationFilter) -> list[ColumnElement[bool]]:
     if flt.repo:
         preds.append(view.repo_full_name == flt.repo)
     if flt.finding:
-        preds.append(literal(flt.finding) == func.any(view.findings))
+        preds.append(_finding_predicate(flt.finding, today))
     if flt.review_before is not None:
         preds.append(view.review <= flt.review_before)
-    if flt.after_id is not None:
+    if flt.review_after is not None:
+        preds.append(view.review >= flt.review_after)
+    if include_cursor and flt.after_id is not None:
         preds.append(view.id > flt.after_id)
     return preds
 
@@ -345,14 +509,22 @@ def query_current_deviations(
         limit: Maximum page size (1..200).
 
     Returns:
-        DeviationsPage with items and optional next_cursor.
+        DeviationsPage with items, total count, and optional next_cursor.
     """
-    preds = _deviation_predicates(flt or DeviationFilter())
+    active = flt or DeviationFilter()
+    today = _utc_today()
+    base_preds = _deviation_predicates(active, today, include_cursor=False)
+    total = int(db.scalar(select(func.count(CurrentDeviationView.id)).where(*base_preds)) or 0)
+    preds = _deviation_predicates(active, today, include_cursor=True)
+    order_cols = (
+        (CurrentDeviationView.review.asc(), CurrentDeviationView.id.asc())
+        if active.sort == "review_asc"
+        else (CurrentDeviationView.review.desc(), CurrentDeviationView.id.asc())
+        if active.sort == "review_desc"
+        else (CurrentDeviationView.id.asc(),)
+    )
     rows = db.scalars(
-        select(CurrentDeviationView)
-        .where(*preds)
-        .order_by(CurrentDeviationView.id.asc())
-        .limit(limit + 1)
+        select(CurrentDeviationView).where(*preds).order_by(*order_cols).limit(limit + 1)
     ).all()
     has_more = len(rows) > limit
     items = [
@@ -364,8 +536,9 @@ def query_current_deviations(
             "report_received_at": row.report_received_at.isoformat(),
             "report_status": row.report_status,
             **deviation_fields_from_row(row),
+            "findings": _effective_findings(row.findings, row.review, today),
         })
         for row in rows[:limit]
     ]
     next_cursor = encode_id_cursor(items[-1].id) if has_more and items else None
-    return DeviationsPage(items=items, next_cursor=next_cursor)
+    return DeviationsPage(total=total, items=items, next_cursor=next_cursor)

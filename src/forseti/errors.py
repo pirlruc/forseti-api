@@ -83,6 +83,10 @@ _CATALOG: dict[str, tuple[int, str]] = {
     "claim_mismatch": (400, "Payload metadata conflicts with verified OIDC claims."),
     "schema_invalid": (422, "Payload failed JSON schema validation."),
     "immutable_tag_conflict": (409, "Tag and commit already reported with different payload."),
+    "version_conflict": (
+        409,
+        "Guardrails version tag or commit already imported with different content.",
+    ),
     "invalid_cursor": (422, "Pagination cursor is invalid."),
     "invalid_tag": (422, "Tag must be a valid semantic version."),
     "upstream_error": (502, "Failed to fetch release asset from upstream."),

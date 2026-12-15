@@ -88,7 +88,15 @@ class Guardrail(Base):
     deprecated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     source_path: Mapped[str] = mapped_column(Text, nullable=False)
     source_line: Mapped[int] = mapped_column(Integer, nullable=False)
-    search: Mapped[str | None] = mapped_column(TSVECTOR, Computed("''", persisted=True))
+    search: Mapped[str | None] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "setweight(to_tsvector('english', coalesce(gid, '')), 'A') || "
+            "setweight(to_tsvector('english', coalesce(section, '')), 'B') || "
+            "setweight(to_tsvector('english', coalesce(text, '')), 'C')",
+            persisted=True,
+        ),
+    )
 
 
 class Threshold(Base):
@@ -96,7 +104,13 @@ class Threshold(Base):
 
     __tablename__ = "thresholds"
     __table_args__ = (
-        UniqueConstraint("version_id", "pack_dir", "key", name="uq_thresholds_version_pack_key"),
+        UniqueConstraint(
+            "version_id",
+            "pack_dir",
+            "key",
+            "gid",
+            name="uq_thresholds_version_pack_key_gid",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

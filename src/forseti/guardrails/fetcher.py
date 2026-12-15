@@ -76,7 +76,8 @@ def _parse_expected_sha256(checksum_bytes: bytes) -> str:
     Raises:
         ImportErrorDetail: When digest format is invalid.
     """
-    first_token = checksum_bytes.decode("utf-8", errors="replace").strip().split()[0].lower()
+    tokens = checksum_bytes.decode("utf-8", errors="replace").strip().split()
+    first_token = tokens[0].lower() if tokens else ""
     if len(first_token) != 64 or any(ch not in "0123456789abcdef" for ch in first_token):
         raise ImportErrorDetail("checksum_mismatch", "Checksum file does not contain a SHA-256.")
     return first_token

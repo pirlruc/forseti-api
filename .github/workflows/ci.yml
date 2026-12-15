@@ -55,30 +55,30 @@ jobs:
     permissions:
       contents: read
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-lint.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    uses: pirlruc/containerdevops/.github/workflows/container-lint.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
     with:
       dockerfile: Dockerfile
       run_infra_lint: false
       run_secrets_scan: false
       blocking: true
-      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
 
   container-iac:
     permissions:
       contents: read
       actions: read
       security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-iac.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    uses: pirlruc/containerdevops/.github/workflows/container-iac.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
     with:
       compose_files: compose.yaml docker-compose.test.yml docker-compose.dast.yml
       blocking: true
-      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
 
   container-build:
     permissions:
       contents: read
       packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
     with:
       dockerfile: Dockerfile
       image_name: forseti:local
@@ -87,17 +87,17 @@ jobs:
       push_handoff: false
       scan_local: true
       blocking: true
-      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
 
   compose-smoke:
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-compose-smoke.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    uses: pirlruc/containerdevops/.github/workflows/container-compose-smoke.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
     with:
-      compose_files: compose.yaml
+      compose_files: compose.yaml compose.smoke.yaml
       project_name: forseti-smoke
       blocking: true
-      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
 
   docs:
     permissions:
@@ -110,6 +110,7 @@ jobs:
       yaml_files: >-
         .syft.yaml
         compose.yaml
+        compose.smoke.yaml
         docker-compose.test.yml
         docker-compose.dast.yml
         container-structure-test.yaml
@@ -119,6 +120,8 @@ jobs:
         .github/dependabot.yml
         .github/workflows/ci.yml
         .github/workflows/release.yml
+        .github/workflows/scorecard.yml
+        .github/workflows/token-audit.yml
       run_link_lint: true
       run_hygiene: true
       hygiene_owners: pirlruc,NjordLabs,NidavellirMetal

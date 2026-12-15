@@ -120,3 +120,61 @@ milestones:
               - CI-008
               - CI-034
               - SC-SIGN-001
+
+      - id: FRS-API-002
+        status: done
+        title: Harden security, concurrency, schema, and UX enablers (v0.2.0)
+        decision: >-
+          In the context of Forseti Wave 2 audit remediation, facing a
+          non-constant-time auth check, ephemeral Postgres storage in
+          compose.yaml, event-loop blocking in ingest/upload, stale
+          time-dependent findings, and missing UI/UX query fields, we decided
+          to harden auth/compose/concurrency, add Alembic migration 0002,
+          recompute review findings dynamically, and add backward-compatible
+          OpenAPI fields, to achieve production readiness and full UI/UX
+          parity, accepting a minor version bump (0.2.0).
+        overview:
+          problem: >-
+            Wave 1 left an auth timing short-circuit, tmpfs in compose.yaml,
+            sync I/O in async routes, stale findings, single-gid thresholds,
+            and missing total/facet/sort fields in the API.
+          goal: >-
+            Ship v0.2.0 with all security/correctness fixes, migration 0002,
+            additive OpenAPI enablers, SBOM + multi-arch CST + release digests,
+            and local parity fixes.
+        acceptance_criteria:
+          - Constant-time auth check, thread-safe bounded limiters, async offloading, and canonical JSON idempotency
+          - Production compose.yaml uses named pgdata volume and required secrets
+          - Alembic migration 0002 replays cleanly (upgrade -> downgrade -> upgrade)
+          - OpenAPI diff passes with zero breaking changes
+          - bash scripts/check-ci-local.sh passes
+        guardrail_refs:
+          - APP-HTTP-004
+          - APP-LOG-001
+          - APP-SQL-001
+          - CI-008
+          - DOCKER-COMPOSE-004
+          - DOCKER-TEST-002
+          - PY-TEST-002
+        tasks:
+          - id: FRS-API-002-T1
+            status: done
+            title: Apply security, concurrency, schema 0002, and UX enabler fixes
+            instructions:
+              files:
+                - src/forseti/
+                - migrations/versions/0002_wave2_schema.py
+                - compose.yaml
+                - compose.smoke.yaml
+                - Dockerfile
+                - .github/workflows/
+                - scripts/check-ci-local.sh
+                - tests/test_wave2_fixes.py
+                - openapi.json
+            verification:
+              - bash scripts/check-ci-local.sh
+            guardrail_refs:
+              - APP-HTTP-004
+              - APP-SQL-001
+              - CI-008
+              - PY-TEST-002

@@ -263,7 +263,8 @@ def attempt_login(
     if deps.throttle.ip_blocked(ip):
         return "rate_limited"
     stored = None if user is None else user.password_hash
-    if user is None or not password_matches(stored, password):
+    matched = password_matches(stored, password)
+    if user is None or not matched:
         return _handle_bad_credentials(
             db, deps, has_user=user is not None, username=username, ip=ip
         )

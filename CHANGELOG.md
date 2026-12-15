@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
+### Security
+
+- Always run `password_matches` in `attempt_login` even when `user is None` so dummy Argon2id verification is never short-circuited.
+- Replace `tmpfs` and `trust` auth in `compose.yaml` with named `pgdata` volume, required `POSTGRES_PASSWORD`, required `FORSETI_SESSION_SECRET`, and `CLOUDFLARED_TUNNEL_TOKEN` (with `compose.smoke.yaml` for CI smoke).
+- Add `threading.Lock` and bounded stale-key eviction to `LoginThrottle` and `SlidingWindowLimiter`.
+- Offload blocking OIDC verification and DB ingest/upload work from the asyncio event loop via `anyio.to_thread.run_sync`.
+- Emit redacted `report_rejected` audit logs on `OidcError` and opportunistically purge expired `oidc_jti` rows during ingest.
+
+### Fixed
+
+- Use Postgres `ON CONFLICT` / savepoints for concurrent repo/report upserts and return `409 version_conflict` on duplicate catalog tag/commit conflicts.
+- Compute `payload_sha256` from canonicalized JSON (`sort_keys=True`) for idempotent repeat detection.
+- Handle empty `.sha256` assets cleanly in `fetcher.py` without `IndexError`.
+- Dynamically evaluate `review_expired` and `review_due_30d` against today's UTC date in dashboard and repo queries.
+- Migration `0002_wave2_schema`: allow shared threshold keys across multiple guardrails (`uq_thresholds_version_pack_key_gid`), convert `CHAR(40)` commit columns to `VARCHAR(40)`, and align `Guardrail.search` ORM `Computed(...)`.
+- Escape `%` and `_` in `ilike` search, align cursor rank rounding with DB-returned `rounded_rank`, prevent cross-repo diffs, preserve duplicate `(gid, key)` deviations in diffs, cache SPA assets and return `404` for missing `/assets/*`, eliminate N+1 queries in `list_repos` / `list_repo_reports`, and cache `expected_head_revision` in `readyz`.
+- Add bounded retries to `Dockerfile` `web-assets-fetch` download (`CI-054`).
+
+### Added
+
+- Backward-compatible OpenAPI 3.1 enablers: `total` on `GuardrailSearchPage` and `DeviationsPage`, active filter params on `/api/v1/guardrails/facets`, `review_after` and `sort` on `/api/v1/deviations`, semver-sorted version lists/history, and `guardrails_version_tag` on reports.
+- Release CycloneDX SBOM generation (`forseti-sbom.cdx.json`), `common-release-digests.yml`, `containerdevops 6.16.1` with multi-arch CST re-enabled, and scheduled `scorecard.yml` + `token-audit.yml`.
+
 ## [0.1.2] - 2026-12-15
 
 ### Fixed
