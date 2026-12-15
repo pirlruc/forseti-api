@@ -3,7 +3,7 @@
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
 **Last updated:** 2026-12-15
-**Last agent focus:** Wave 2 security/correctness hardening, migration `0002`, additive OpenAPI enablers, SBOM + multi-arch CST (`FRS-API-002`) for `v0.2.0`.
+**Last agent focus:** Pinned `web.lock` to `forseti-web` `v0.2.0` (`a5c45f19d5e5ac8f8a42ed16ef7f6044524a43949dc51f4e85b5f00b5fa452e0`) for `v0.2.5`.
 
 ---
 
@@ -27,7 +27,8 @@ Public Python 3.13 / FastAPI / PostgreSQL 18 service (`pirlruc/forseti-api`) and
 |------|--------|
 | Initial scaffold seed (`main`, `--archetype service`) | done |
 | `FRS-API-001` API, Postgres 18 schema, OIDC ingest, container, CI | done (`v0.1.2` @ `e2a82e3`) |
-| `FRS-API-002` Wave 2 hardening, migration `0002`, UX enablers, SBOM | in-progress (`v0.2.0`) |
+| `FRS-API-002` Wave 2 hardening, migration `0002`, UX enablers, SBOM | done (`v0.2.4`) |
+| `web.lock` -> `forseti-web` `v0.2.0` | done (`v0.2.5`) |
 
 ## Verification
 
