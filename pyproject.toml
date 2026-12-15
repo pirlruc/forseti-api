@@ -4,7 +4,7 @@ requires = ["setuptools>=82.0.1", "wheel>=0.47.0"]
 
 [project]
 name = "forseti"
-version = "0.1.0"
+version = "0.1.1"
 description = "Backend service for Forseti — engineering guardrails browser and deviation tracker."
 requires-python = ">=3.13"
 authors = [{ name = "pirlruc" }]
