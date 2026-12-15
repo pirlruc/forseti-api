@@ -3,7 +3,7 @@
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
 **Last updated:** 2026-12-15
-**Last agent focus:** Merged PR #5 (`0a133ce`) and fixed `release.yml` `verify_command` for `FROM scratch` multi-arch verification (`v0.1.1`).
+**Last agent focus:** Omitted optional per-platform CST in `release.yml` (`v0.1.2`) while keeping `DOCKER-TEST-002` multi-arch smoke checks and `ci.yml` CST enforcement.
 
 ---
 
@@ -39,6 +39,7 @@ bash scripts/check-ci-local.sh
 - `pydevops` `3.11.1` runs `mypy . --strict --any-exprs-report` (`< 1.0 Any / 1K SLOC`), `radon` (`CC <= 8`, `MI >= 40`), and `interrogate` (`>= 95%`) across both `src/` and `tests/`. Keep test modules modular and use `forseti.jsonutil.loads_object` instead of `json.loads`.
 - `.syft.yaml` excludes `.devops` and `.venv` so `syft`/`pip-audit` evaluate only the application dependency lock.
 - Before `forseti-web` `v0.1.0` releases in P8.1, local Docker builds can inject built SPA assets via `docker build --build-context web-assets=../forseti-web/dist .`.
+- `containerdevops@6.15.0` `verify-multiarch.sh` passes `DOCKER_DEFAULT_PLATFORM=linux/arm64` to `container-structure-test`, which ignores it and errors on `linux/arm64`; keep `structure_test_config` in `ci.yml` `container-build` and omit it in `release.yml` while keeping `verify_platforms: true` and `verify_command: "/app/.venv/bin/python --version"`.
 
 ## Suggested next work
 

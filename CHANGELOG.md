@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-15
+
+### Fixed
+
+- Omit optional per-platform `structure_test_config` in `release.yml` to avoid the `containerdevops@6.15.0` `verify-multiarch.sh` `DOCKER_DEFAULT_PLATFORM` mismatch on `linux/arm64`, while keeping `DOCKER-TEST-002` multi-arch smoke verification (`python --version`) in `release.yml` and full `container-structure-test` enforcement in `ci.yml`.
+
 ## [0.1.1] - 2026-12-15
 
 ### Fixed

@@ -49,7 +49,8 @@ jobs:
       tag_latest: true
       verify_platforms: true
       verify_command: "/app/.venv/bin/python --version"
-      structure_test_config: container-structure-test.yaml
+      # container-structure-test runs on linux/amd64 in ci.yml container-build;
+      # containerdevops@6.15.0 verify-multiarch.sh hits DOCKER_DEFAULT_PLATFORM mismatch on linux/arm64.
       image_title: forseti
       image_description: Forseti engineering guardrails browser and OIDC deviation tracker
       image_documentation: https://github.com/pirlruc/forseti-api#readme
