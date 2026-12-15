@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Float, Numeric, case, cast, func, literal, or_, select
@@ -99,6 +100,7 @@ class GuardrailSearchPage(BaseModel):
     """Cursor-paginated search response for guardrails."""
 
     version_tag: str | None
+    total: int = 0
     items: list[GuardrailListItem]
     next_cursor: str | None
 
@@ -194,6 +196,38 @@ def resolve_version(db: Session, version_tag: str | None) -> GuardrailVersion | 
     return db.scalar(select(GuardrailVersion).where(GuardrailVersion.is_latest.is_(True)))
 
 
+_SEMVER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([A-Za-z0-9.]+))?$")
+
+
+def _semver_sort_key(tag: str) -> tuple[int, int, int, int, int, str]:
+    """Return a descending-friendly sort key for semver tags (stable > pre-release).
+
+    Args:
+        tag: Version tag string.
+
+    Returns:
+        Tuple suitable for `sort(..., reverse=True)`.
+    """
+    match = _SEMVER_RE.match(tag.strip())
+    if not match:
+        return (0, 0, 0, 0, 0, tag)
+    major, minor, patch = int(match.group(1)), int(match.group(2)), int(match.group(3))
+    is_stable = 1 if match.group(4) is None else 0
+    return (1, major, minor, patch, is_stable, tag)
+
+
+def _escape_ilike(value: str) -> str:
+    r"""Escape SQL LIKE/ILIKE wildcard characters using backslash.
+
+    Args:
+        value: Raw user search string.
+
+    Returns:
+        Escaped string safe for `ilike(f"%{escaped}%", escape="\\")`.
+    """
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _rank_expression(query: str) -> ColumnElement[float]:
     """Build SQLAlchemy search relevance expression for query.
 
@@ -206,9 +240,10 @@ def _rank_expression(query: str) -> ColumnElement[float]:
     if not query:
         return cast(literal(0.0), Float)
     tsq = func.websearch_to_tsquery("english", query)
+    pattern = f"%{_escape_ilike(query)}%"
     boost = case(
         (func.upper(Guardrail.gid) == query.upper(), literal(10.0)),
-        (Guardrail.gid.ilike(f"%{query}%"), literal(2.0)),
+        (Guardrail.gid.ilike(pattern, escape="\\"), literal(2.0)),
         else_=literal(0.0),
     )
     return cast(boost + func.ts_rank_cd(Guardrail.search, tsq), Float)
@@ -231,10 +266,11 @@ def _search_predicates(
     query = (filters.q or "").strip()
     if query:
         tsq = func.websearch_to_tsquery("english", query)
+        pattern = f"%{_escape_ilike(query)}%"
         preds.append(
             or_(
                 Guardrail.search.op("@@")(tsq),
-                Guardrail.gid.ilike(f"%{query}%"),
+                Guardrail.gid.ilike(pattern, escape="\\"),
             )
         )
     if filters.pack:
@@ -300,13 +336,14 @@ def search_guardrails(
     """
     version = resolve_version(db, filters.version)
     if version is None:
-        return GuardrailSearchPage(version_tag=None, items=[], next_cursor=None)
+        return GuardrailSearchPage(version_tag=None, total=0, items=[], next_cursor=None)
 
     query = (filters.q or "").strip()
     rank_expr = _rank_expression(query)
     rounded_rank = func.round(cast(rank_expr, Numeric), 8)
     preds = _search_predicates(version.id, filters)
-    stmt = select(Guardrail, rank_expr.label("rank")).where(*preds)
+    total = int(db.scalar(select(func.count(Guardrail.id)).where(*preds)) or 0)
+    stmt = select(Guardrail, rounded_rank.label("rank")).where(*preds)
     if cursor is not None:
         cursor_rank = func.round(cast(literal(cursor[0]), Numeric), 8)
         stmt = stmt.where(
@@ -323,7 +360,12 @@ def search_guardrails(
     next_cursor = (
         encode_search_cursor(items[-1].rank, items[-1].gid) if has_more and items else None
     )
-    return GuardrailSearchPage(version_tag=version.tag, items=items, next_cursor=next_cursor)
+    return GuardrailSearchPage(
+        version_tag=version.tag,
+        total=total,
+        items=items,
+        next_cursor=next_cursor,
+    )
 
 
 def _facet_counts(
@@ -354,6 +396,7 @@ def compute_facets(
     *,
     version_tag: str | None = None,
     q: str | None = None,
+    filters: SearchFilters | None = None,
 ) -> FacetsResponse:
     """Compute facet counts per pack, kind, language, and category.
 
@@ -361,15 +404,17 @@ def compute_facets(
         db: Active database session.
         version_tag: Optional version tag (defaults to latest).
         q: Optional search query restricting the facet universe.
+        filters: Optional active SearchFilters (overrides version_tag/q when supplied).
 
     Returns:
         FacetsResponse with sorted facet buckets.
     """
-    version = resolve_version(db, version_tag)
+    active = filters or SearchFilters(q=q, version=version_tag)
+    version = resolve_version(db, active.version)
     if version is None:
         return FacetsResponse(version_tag=None, packs=[], kinds=[], languages=[], categories=[])
-    filters = SearchFilters(q=q, version=version.tag)
-    preds = _search_predicates(version.id, filters)
+    scoped = active.model_copy(update={"version": version.tag})
+    preds = _search_predicates(version.id, scoped)
     lang_lists = db.scalars(select(Guardrail.languages).where(*preds)).all()
     lang_counts: dict[str, int] = {}
     for langs in lang_lists:
@@ -378,10 +423,10 @@ def compute_facets(
     languages = [FacetBucket(value=k, count=v) for k, v in sorted(lang_counts.items())]
     return FacetsResponse(
         version_tag=version.tag,
-        packs=_facet_counts(db, version.id, filters, Guardrail.pack_dir),
-        kinds=_facet_counts(db, version.id, filters, Guardrail.kind),
+        packs=_facet_counts(db, version.id, scoped, Guardrail.pack_dir),
+        kinds=_facet_counts(db, version.id, scoped, Guardrail.kind),
         languages=languages,
-        categories=_facet_counts(db, version.id, filters, Guardrail.category),
+        categories=_facet_counts(db, version.id, scoped, Guardrail.category),
     )
 
 
@@ -450,8 +495,8 @@ def get_guardrail_detail(
         select(GuardrailVersion, Guardrail)
         .join(Guardrail, Guardrail.version_id == GuardrailVersion.id)
         .where(Guardrail.gid == gid)
-        .order_by(GuardrailVersion.imported_at.desc(), GuardrailVersion.id.desc())
     ).all()
+    hist_sorted = sorted(hist_rows, key=lambda pair: _semver_sort_key(pair[0].tag), reverse=True)
     history = [
         GuardrailHistoryEntry(
             version_tag=ver.tag,
@@ -463,7 +508,7 @@ def get_guardrail_detail(
             source_path=gr.source_path,
             source_line=gr.source_line,
         )
-        for ver, gr in hist_rows
+        for ver, gr in hist_sorted
     ]
     return GuardrailDetailResponse(
         guardrail=item,
@@ -482,13 +527,12 @@ def list_versions(db: Session) -> list[GuardrailVersionItem]:
     Returns:
         List of GuardrailVersionItem DTOs.
     """
-    rows = db.scalars(
-        select(GuardrailVersion).order_by(
-            GuardrailVersion.is_latest.desc(),
-            GuardrailVersion.imported_at.desc(),
-            GuardrailVersion.id.desc(),
-        )
-    ).all()
+    rows = db.scalars(select(GuardrailVersion)).all()
+    rows_sorted = sorted(
+        rows,
+        key=lambda r: (1 if r.is_latest else 0, _semver_sort_key(r.tag)),
+        reverse=True,
+    )
     return [
         GuardrailVersionItem(
             id=r.id,
@@ -498,7 +542,7 @@ def list_versions(db: Session) -> list[GuardrailVersionItem]:
             imported_at=r.imported_at.isoformat(),
             is_latest=r.is_latest,
         )
-        for r in rows
+        for r in rows_sorted
     ]
 
 

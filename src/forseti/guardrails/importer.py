@@ -7,7 +7,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from forseti.auth.service import utc_now
@@ -140,7 +141,7 @@ def _insert_guardrails_and_thresholds(
     Returns:
         Number of inserted guardrail rows.
     """
-    seen_thresholds: set[tuple[str, str]] = set()
+    seen_thresholds: set[tuple[str, str, str]] = set()
     for item in entries:
         source_obj = item.get("source")
         source_dict: dict[str, object] = (
@@ -168,7 +169,7 @@ def _insert_guardrails_and_thresholds(
         )
         for thresh in _as_dict_list(item.get("thresholds")):
             key = str(thresh["key"])
-            pair = (pack_dir, key)
+            pair = (pack_dir, key, gid)
             if pair in seen_thresholds:
                 continue
             seen_thresholds.add(pair)
@@ -200,6 +201,9 @@ def import_index_bytes(
 
     Returns:
         ImportResult summarizing version metadata and resolved pending reports.
+
+    Raises:
+        ImportErrorDetail: On invalid JSON/schema or conflicting version tag/commit.
     """
     payload = _parse_index(raw_bytes)
     digest = hashlib.sha256(raw_bytes).hexdigest()
@@ -222,6 +226,16 @@ def import_index_bytes(
     ts = now or utc_now()
     tag = str(payload["guardrails_version"])
     commit_sha = str(payload["commit"])
+    conflict = db.scalar(
+        select(GuardrailVersion).where(
+            or_(GuardrailVersion.tag == tag, GuardrailVersion.commit_sha == commit_sha)
+        )
+    )
+    if conflict is not None:
+        raise ImportErrorDetail(
+            "version_conflict",
+            f"Version {tag!r} or commit {commit_sha!r} already imported.",
+        )
     version = GuardrailVersion(
         tag=tag,
         commit_sha=commit_sha,
@@ -230,7 +244,14 @@ def import_index_bytes(
         is_latest=False,
     )
     db.add(version)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise ImportErrorDetail(
+            "version_conflict",
+            f"Version tag {tag!r} or commit {commit_sha!r} conflicts with existing import.",
+        ) from exc
 
     for pack in _as_dict_list(payload.get("packs")):
         db.add(

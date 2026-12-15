@@ -336,6 +336,11 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
@@ -729,6 +734,11 @@
             ],
             "title": "Next Cursor"
           },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
           "version_tag": {
             "anyOf": [
               {
@@ -1086,6 +1096,17 @@
             ],
             "title": "Guardrails Commit"
           },
+          "guardrails_version_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrails Version Tag"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1218,6 +1239,17 @@
               }
             ],
             "title": "Guardrails Commit"
+          },
+          "guardrails_version_tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Guardrails Version Tag"
           },
           "id": {
             "title": "Id",
@@ -1696,6 +1728,38 @@
           },
           {
             "in": "query",
+            "name": "review_after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Review After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "id_asc",
+              "enum": [
+                "id_asc",
+                "review_asc",
+                "review_desc"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "cursor",
             "required": false,
             "schema": {
@@ -1953,9 +2017,89 @@
     },
     "/api/v1/guardrails/facets": {
       "get": {
-        "description": "Return facet counts for packs, kinds, languages, and categories.\n\nArgs:\n    request: Authenticated HTTP request.\n    version: Optional version tag.\n    q: Optional search query string.\n\nReturns:\n    FacetsResponse JSON response.",
+        "description": "Return facet counts for packs, kinds, languages, and categories.\n\nArgs:\n    request: Authenticated HTTP request.\n    params: Active search and facet filter parameters.\n\nReturns:\n    FacetsResponse JSON response.",
         "operationId": "get_facets_api_v1_guardrails_facets_get",
         "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pack",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pack"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
           {
             "in": "query",
             "name": "version",
@@ -1974,18 +2118,18 @@
           },
           {
             "in": "query",
-            "name": "q",
+            "name": "deprecated",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "boolean"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "title": "Q"
+              "title": "Deprecated"
             }
           }
         ],

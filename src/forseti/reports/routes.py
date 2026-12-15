@@ -5,8 +5,9 @@ from __future__ import annotations
 import logging
 import time
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
+import anyio
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
@@ -27,7 +28,7 @@ from forseti.oidc.verifier import (
     verify_oidc_token,
 )
 from forseti.reports.diff import ReportDiffResponse
-from forseti.reports.ingest import ingest_report
+from forseti.reports.ingest import IngestOutcome, ingest_report
 from forseti.reports.queries import (
     DeviationFilter,
     DeviationsPage,
@@ -54,6 +55,8 @@ class DeviationQueryParams(BaseModel):
     repo: str | None = None
     finding: str | None = None
     review_before: date | None = None
+    review_after: date | None = None
+    sort: Literal["id_asc", "review_asc", "review_desc"] = "id_asc"
     cursor: str | None = None
     limit: int = Field(default=50, ge=1, le=200)
 
@@ -117,7 +120,9 @@ class _ReportsController:
         started = time.monotonic()
         raw_body = await read_bounded_body(request)
         token = extract_bearer_token(request.headers.get("authorization"))
-        claims = verify_oidc_token(token, self._settings, self._jwks)
+        claims = await anyio.to_thread.run_sync(
+            verify_oidc_token, token, self._settings, self._jwks
+        )
         repo_ok, repo_wait = self._repo_limiter.check(claims.repository_id)
         if not repo_ok:
             return coded("rate_limited", headers={"Retry-After": str(repo_wait)})
@@ -127,8 +132,12 @@ class _ReportsController:
         if errors:
             return coded("schema_invalid", detail=errors[0])
         now = utc_now()
-        with self._sessions() as db:
-            outcome = ingest_report(db, claims=claims, payload=body, raw_body=raw_body, now=now)
+
+        def _persist() -> IngestOutcome:
+            with self._sessions() as db:
+                return ingest_report(db, claims=claims, payload=body, raw_body=raw_body, now=now)
+
+        outcome = await anyio.to_thread.run_sync(_persist)
         log_event(
             _LOGGER,
             "report_ingested",
@@ -164,6 +173,13 @@ class _ReportsController:
         try:
             return await self._ingest_from_request(request)
         except OidcError as exc:
+            log_event(
+                _LOGGER,
+                "report_rejected",
+                code=exc.code,
+                detail=exc.detail,
+                ip=client_ip(request, self._settings),
+            )
             return coded(exc.code, detail=exc.detail)
 
     def get_repos(self, request: Request) -> Response:
@@ -291,6 +307,8 @@ class _ReportsController:
                     repo=params.repo,
                     finding=params.finding,
                     review_before=params.review_before,
+                    review_after=params.review_after,
+                    sort=params.sort,
                     after_id=after_id,
                 ),
                 limit=params.limit,

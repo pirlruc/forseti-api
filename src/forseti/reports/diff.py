@@ -106,16 +106,26 @@ def to_summary(row: Deviation) -> DeviationSummary:
     return DeviationSummary.model_validate({"id": row.id, **deviation_fields_from_row(row)})
 
 
-def _identity(item: DeviationSummary) -> tuple[str, str]:
-    """Return stable comparison identity key for a deviation.
+def _index_deviations(
+    rows: list[Deviation],
+) -> dict[tuple[str, str, int], DeviationSummary]:
+    """Index deviations by `(gid, key_or_empty, occurrence)` without dropping duplicates.
 
     Args:
-        item: Deviation summary item.
+        rows: Deviation ORM rows from a report.
 
     Returns:
-        Tuple `(gid, key_or_empty)`.
+        Mapping from unique identity key to DeviationSummary.
     """
-    return (item.gid, item.key or "")
+    counts: dict[tuple[str, str], int] = {}
+    indexed: dict[tuple[str, str, int], DeviationSummary] = {}
+    for row in sorted(rows, key=lambda r: (r.gid, r.key or "", r.id)):
+        summary = to_summary(row)
+        base_key = (summary.gid, summary.key or "")
+        occ = counts.get(base_key, 0)
+        counts[base_key] = occ + 1
+        indexed[(base_key[0], base_key[1], occ)] = summary
+    return indexed
 
 
 def _changed_fields(before: DeviationSummary, after: DeviationSummary) -> list[str]:
@@ -143,8 +153,8 @@ def _changed_fields(before: DeviationSummary, after: DeviationSummary) -> list[s
 
 
 def _find_changes(
-    base_map: dict[tuple[str, str], DeviationSummary],
-    target_map: dict[tuple[str, str], DeviationSummary],
+    base_map: dict[tuple[str, str, int], DeviationSummary],
+    target_map: dict[tuple[str, str, int], DeviationSummary],
 ) -> list[DeviationChange]:
     """Identify deviations present in both reports with modified attributes.
 
@@ -186,8 +196,8 @@ def compute_diff(
     Returns:
         Tuple `(added, removed, changed)`.
     """
-    base_map = {_identity(s): s for s in (to_summary(r) for r in base_rows)}
-    target_map = {_identity(s): s for s in (to_summary(r) for r in target_rows)}
+    base_map = _index_deviations(base_rows)
+    target_map = _index_deviations(target_rows)
     added = [target_map[k] for k in sorted(target_map.keys() - base_map.keys())]
     removed = [base_map[k] for k in sorted(base_map.keys() - target_map.keys())]
     return added, removed, _find_changes(base_map, target_map)

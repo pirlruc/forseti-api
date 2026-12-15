@@ -1,0 +1,22 @@
+name: Scorecard
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: scorecard-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scorecard:
+    uses: pirlruc/commondevops/.github/workflows/common-scorecard.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    permissions:
+      security-events: write
+      id-token: write
+      contents: read
+    with:
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada

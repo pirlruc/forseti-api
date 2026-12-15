@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 import uvicorn
-from sqlalchemy import delete, select
+from sqlalchemy import delete
 from sqlalchemy.exc import SQLAlchemyError
 
 from forseti.auth.service import create_user, utc_now
@@ -169,11 +169,10 @@ def _cmd_purge_jti(settings: Settings) -> int:
     try:
         with make_session_factory(engine)() as db:
             cutoff = utc_now()
-            expired = db.scalars(select(OidcJti.jti).where(OidcJti.exp < cutoff)).all()
-            if expired:
-                db.execute(delete(OidcJti).where(OidcJti.exp < cutoff))
-                db.commit()
-        print(f"purged {len(expired)} expired jti rows")
+            result = db.execute(delete(OidcJti).where(OidcJti.exp < cutoff))
+            db.commit()
+            purged = int(getattr(result, "rowcount", 0) or 0)
+        print(f"purged {purged} expired jti rows")
         return 0
     finally:
         engine.dispose()

@@ -25,13 +25,20 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Upload OpenAPI 3.1 contract for release signing
+      - name: Generate CycloneDX SBOM
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/src" -w /src \
+            ghcr.io/pirlruc/ci-supply-chain@sha256:48bdef07dabec0849b97d1c282832b9102ab197384f037c7dab1a43ec91b6be9 \
+            syft dir:. -o cyclonedx-json=forseti-sbom.cdx.json
+
+      - name: Upload OpenAPI 3.1 contract, schema, and SBOM for release signing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
           path: |
             openapi.json
             schema/report-v1.schema.json
+            forseti-sbom.cdx.json
           retention-days: 1 # CI-041
 
   publish-image:
@@ -40,7 +47,7 @@ jobs:
       packages: write
       id-token: write # CI-038: keyless cosign + provenance
       attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
+    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
     with:
       dockerfile: Dockerfile
       image_name: forseti
@@ -49,14 +56,13 @@ jobs:
       tag_latest: true
       verify_platforms: true
       verify_command: "/app/.venv/bin/python --version"
-      # container-structure-test runs on linux/amd64 in ci.yml container-build;
-      # containerdevops@6.15.0 verify-multiarch.sh hits DOCKER_DEFAULT_PLATFORM mismatch on linux/arm64.
+      structure_test_config: container-structure-test.yaml
       image_title: forseti
       image_description: Forseti engineering guardrails browser and OIDC deviation tracker
       image_documentation: https://github.com/pirlruc/forseti-api#readme
       image_url: https://github.com/pirlruc/forseti-api
       blocking: true
-      scripts_ref: d68ecd9aee85456463a8295e48d410ea66001779
+      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
 
   release-sign:
     needs: [prepare, publish-image]
@@ -71,4 +77,16 @@ jobs:
       release_files: |
         openapi.json
         report-v1.schema.json
+        forseti-sbom.cdx.json
       sign: true
+
+  release-digests:
+    needs: [publish-image, release-sign]
+    permissions:
+      contents: write
+      packages: read
+    uses: pirlruc/commondevops/.github/workflows/common-release-digests.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    with:
+      tag: ${{ github.ref_name }}
+      images: ghcr.io/pirlruc/forseti
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada

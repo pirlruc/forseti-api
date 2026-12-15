@@ -1,0 +1,22 @@
+name: Token audit
+
+on:
+  schedule:
+    - cron: "31 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: token-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  token-audit:
+    uses: pirlruc/commondevops/.github/workflows/common-token-audit.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    permissions:
+      contents: read
+    secrets:
+      token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+    with:
+      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
