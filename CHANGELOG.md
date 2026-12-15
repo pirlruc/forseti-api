@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-15
+
+### Fixed
+
+- Mount `${{ github.workspace }}` read-only and redirect `syft -q dir:. -o cyclonedx-json` stdout to `forseti-sbom.cdx.json` on the host runner so non-root container UIDs do not hit permission denied.
+
 ## [0.2.2] - 2026-12-15
 
 ### Fixed
