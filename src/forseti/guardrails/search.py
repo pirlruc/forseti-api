@@ -18,6 +18,7 @@ from forseti.models import (
     Pack,
     Threshold,
 )
+from forseti.reports.diff import DeviationCore, deviation_core_from_row
 
 
 class GuardrailVersionItem(BaseModel):
@@ -115,20 +116,12 @@ class GuardrailHistoryEntry(BaseModel):
     source_line: int
 
 
-class GuardrailDeviationRef(BaseModel):
+class GuardrailDeviationRef(DeviationCore):
     """Current deviation reference shown on a guardrail detail page."""
 
     repo_full_name: str
     report_id: int
     report_tag: str
-    key: str | None
-    org_default: str | None
-    repo_value: str | None
-    why: str
-    owner: str
-    epic: str
-    review: str
-    findings: list[str]
 
 
 class GuardrailDetailResponse(BaseModel):
@@ -408,19 +401,12 @@ def _current_deviations_for_gid(db: Session, gid: str) -> list[GuardrailDeviatio
         .order_by(CurrentDeviationView.repo_full_name.asc(), CurrentDeviationView.id.asc())
     ).all()
     return [
-        GuardrailDeviationRef(
-            repo_full_name=row.repo_full_name,
-            report_id=row.report_id,
-            report_tag=row.report_tag,
-            key=row.key,
-            org_default=row.org_default,
-            repo_value=row.repo_value,
-            why=row.why,
-            owner=row.owner,
-            epic=row.epic,
-            review=row.review.isoformat(),
-            findings=list(row.findings),
-        )
+        GuardrailDeviationRef.model_validate({
+            "repo_full_name": row.repo_full_name,
+            "report_id": row.report_id,
+            "report_tag": row.report_tag,
+            **deviation_core_from_row(row),
+        })
         for row in rows
     ]
 

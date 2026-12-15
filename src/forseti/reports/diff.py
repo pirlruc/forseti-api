@@ -7,20 +7,25 @@ from pydantic import BaseModel
 from forseti.models import CurrentDeviationView, Deviation
 
 
-class DeviationFields(BaseModel):
-    """Shared deviation attributes across report summaries and dashboard items."""
+class DeviationCore(BaseModel):
+    """Core deviation fields shared between report summaries and guardrail refs."""
 
-    gid: str
     key: str | None
     org_default: str | None
     repo_value: str | None
     why: str
     owner: str
     epic: str
-    approved_by: str | None
     review: str
-    details: str | None
     findings: list[str]
+
+
+class DeviationFields(DeviationCore):
+    """Shared deviation attributes across report summaries and dashboard items."""
+
+    gid: str
+    approved_by: str | None
+    details: str | None
 
 
 class DeviationSummary(DeviationFields):
@@ -51,6 +56,27 @@ class ReportDiffResponse(BaseModel):
     changed: list[DeviationChange]
 
 
+def deviation_core_from_row(row: Deviation | CurrentDeviationView) -> dict[str, object]:
+    """Extract core deviation keyword values from a row or view.
+
+    Args:
+        row: Deviation ORM row or CurrentDeviationView projection.
+
+    Returns:
+        Dictionary of core field values.
+    """
+    return {
+        "key": row.key,
+        "org_default": row.org_default,
+        "repo_value": row.repo_value,
+        "why": row.why,
+        "owner": row.owner,
+        "epic": row.epic,
+        "review": row.review.isoformat(),
+        "findings": list(row.findings),
+    }
+
+
 def deviation_fields_from_row(row: Deviation | CurrentDeviationView) -> dict[str, object]:
     """Extract shared DeviationFields keyword values from a row or view.
 
@@ -61,17 +87,10 @@ def deviation_fields_from_row(row: Deviation | CurrentDeviationView) -> dict[str
         Dictionary of shared field values.
     """
     return {
+        **deviation_core_from_row(row),
         "gid": row.gid,
-        "key": row.key,
-        "org_default": row.org_default,
-        "repo_value": row.repo_value,
-        "why": row.why,
-        "owner": row.owner,
-        "epic": row.epic,
         "approved_by": row.approved_by,
-        "review": row.review.isoformat(),
         "details": row.details,
-        "findings": list(row.findings),
     }
 
 

@@ -146,17 +146,17 @@
           }
         },
         "required": [
-          "gid",
           "key",
           "org_default",
           "repo_value",
           "why",
           "owner",
           "epic",
-          "approved_by",
           "review",
-          "details",
           "findings",
+          "gid",
+          "approved_by",
+          "details",
           "id",
           "report_id",
           "repo_full_name",
@@ -300,17 +300,17 @@
           }
         },
         "required": [
-          "gid",
           "key",
           "org_default",
           "repo_value",
           "why",
           "owner",
           "epic",
-          "approved_by",
           "review",
-          "details",
           "findings",
+          "gid",
+          "approved_by",
+          "details",
           "id"
         ],
         "title": "DeviationSummary",
@@ -543,9 +543,6 @@
           }
         },
         "required": [
-          "repo_full_name",
-          "report_id",
-          "report_tag",
           "key",
           "org_default",
           "repo_value",
@@ -553,7 +550,10 @@
           "owner",
           "epic",
           "review",
-          "findings"
+          "findings",
+          "repo_full_name",
+          "report_id",
+          "report_tag"
         ],
         "title": "GuardrailDeviationRef",
         "type": "object"

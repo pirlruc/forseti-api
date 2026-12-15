@@ -306,46 +306,34 @@ def web_root(tmp_path: Path) -> Path:
     return root
 
 
-def build_test_settings(
-    spa_root: Path,
-    *,
-    env: str = "test",
-    trusted_proxy: bool = False,
-    cookie_secure: bool = False,
-    guardrails_token: str = "",
-    ip_rate_limit: int = 60,
-    repo_rate_limit: int = 30,
-) -> Settings:
+def build_test_settings(spa_root: Path, **overrides: object) -> Settings:
     """Create a Settings instance tailored for isolated test execution.
 
     Args:
         spa_root: Temporary web root path.
-        env: Environment name (`test` or `production`).
-        trusted_proxy: Whether to honor proxy headers.
-        cookie_secure: Whether cookies require HTTPS.
-        guardrails_token: Optional mock GitHub token for release fetch tests.
-        ip_rate_limit: Per-IP OIDC ingest limit per minute.
-        repo_rate_limit: Per-repository OIDC ingest limit per minute.
+        **overrides: Optional keyword overrides (supports `ip_rate_limit` and `repo_rate_limit`).
 
     Returns:
         Frozen Settings instance.
     """
-    return Settings(
-        env=env,
-        database_url=TEST_DB_URL,
-        oidc_audience=TEST_AUDIENCE,
-        oidc_jwks_url="https://jwks.test.invalid/.well-known/jwks",
-        allowed_owners="pirlruc",
-        guardrails_token=guardrails_token,
-        guardrails_repo="pirlruc/guardrails",
-        guardrails_api_base="https://api.github.test.invalid",
-        session_secret=TEST_SECRET,
-        cookie_secure=cookie_secure,
-        trusted_proxy=trusted_proxy,
-        web_root=str(spa_root),
-        ip_rate_limit_per_min=ip_rate_limit,
-        repo_rate_limit_per_min=repo_rate_limit,
-    )
+    defaults: dict[str, object] = {
+        "env": "test",
+        "database_url": TEST_DB_URL,
+        "oidc_audience": TEST_AUDIENCE,
+        "oidc_jwks_url": "https://jwks.test.invalid/.well-known/jwks",
+        "allowed_owners": "pirlruc",
+        "guardrails_token": "",
+        "guardrails_repo": "pirlruc/guardrails",
+        "guardrails_api_base": "https://api.github.test.invalid",
+        "session_secret": TEST_SECRET,
+        "cookie_secure": False,
+        "trusted_proxy": False,
+        "web_root": str(spa_root),
+        "ip_rate_limit_per_min": overrides.pop("ip_rate_limit", 60),
+        "repo_rate_limit_per_min": overrides.pop("repo_rate_limit", 30),
+    }
+    defaults.update(overrides)
+    return Settings.model_validate(defaults)
 
 
 DEFAULT_ADMIN_PW = "super-secret-password-123"
