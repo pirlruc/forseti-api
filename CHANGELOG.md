@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-15
+
+### Fixed
+
+- Restore `release.yml` trigger to `push: tags: v*` so `common-release-sign.yml` creates the GitHub Release and signed assets cleanly, and move `common-release-digests.yml` to `.github/workflows/release-digests.yml` on `release: published`.
+
 ## [0.2.3] - 2026-12-15
 
 ### Fixed
