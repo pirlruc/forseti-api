@@ -4,13 +4,12 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from forseti.models import Deviation
+from forseti.models import CurrentDeviationView, Deviation
 
 
-class DeviationSummary(BaseModel):
-    """Serialized deviation item used in report detail and diffs."""
+class DeviationFields(BaseModel):
+    """Shared deviation attributes across report summaries and dashboard items."""
 
-    id: int
     gid: str
     key: str | None
     org_default: str | None
@@ -22,6 +21,12 @@ class DeviationSummary(BaseModel):
     review: str
     details: str | None
     findings: list[str]
+
+
+class DeviationSummary(DeviationFields):
+    """Serialized deviation item used in report detail and diffs."""
+
+    id: int
 
 
 class DeviationChange(BaseModel):
@@ -46,6 +51,30 @@ class ReportDiffResponse(BaseModel):
     changed: list[DeviationChange]
 
 
+def deviation_fields_from_row(row: Deviation | CurrentDeviationView) -> dict[str, object]:
+    """Extract shared DeviationFields keyword values from a row or view.
+
+    Args:
+        row: Deviation ORM row or CurrentDeviationView projection.
+
+    Returns:
+        Dictionary of shared field values.
+    """
+    return {
+        "gid": row.gid,
+        "key": row.key,
+        "org_default": row.org_default,
+        "repo_value": row.repo_value,
+        "why": row.why,
+        "owner": row.owner,
+        "epic": row.epic,
+        "approved_by": row.approved_by,
+        "review": row.review.isoformat(),
+        "details": row.details,
+        "findings": list(row.findings),
+    }
+
+
 def to_summary(row: Deviation) -> DeviationSummary:
     """Convert a Deviation ORM row into a DeviationSummary DTO.
 
@@ -55,20 +84,7 @@ def to_summary(row: Deviation) -> DeviationSummary:
     Returns:
         DeviationSummary Pydantic model.
     """
-    return DeviationSummary(
-        id=row.id,
-        gid=row.gid,
-        key=row.key,
-        org_default=row.org_default,
-        repo_value=row.repo_value,
-        why=row.why,
-        owner=row.owner,
-        epic=row.epic,
-        approved_by=row.approved_by,
-        review=row.review.isoformat(),
-        details=row.details,
-        findings=list(row.findings),
-    )
+    return DeviationSummary.model_validate({"id": row.id, **deviation_fields_from_row(row)})
 
 
 def _identity(item: DeviationSummary) -> tuple[str, str]:

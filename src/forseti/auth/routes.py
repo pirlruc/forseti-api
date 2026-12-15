@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
-from forseti.auth.gate import authenticate_request, client_ip, csrf_valid
+from forseti.auth.gate import authenticate_request, client_ip, require_auth_and_csrf
 from forseti.auth.service import LoginDeps, UserView, attempt_login, drop_session
 from forseti.errors import coded, finish, json_model
 from forseti.settings import Settings
@@ -131,11 +131,9 @@ class _AuthController:
             Empty 204 response or RFC 9457 error.
         """
         with self._sessions() as db:
-            auth = authenticate_request(request, db, self._settings)
-            if auth is None:
-                return coded("unauthenticated")
-            if not csrf_valid(request, auth, self._settings):
-                return coded("csrf_invalid")
+            auth, err = require_auth_and_csrf(request, db, self._settings)
+            if err is not None or auth is None:
+                return err or coded("unauthenticated")
             drop_session(db, self._settings, auth.raw_token)
         resp = finish(Response(status_code=204))
         _clear_auth_cookies(resp, self._settings)

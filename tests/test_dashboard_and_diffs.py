@@ -6,18 +6,16 @@ import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from conftest import (
-    MutableJwksHandler,
     OidcKeyPair,
-    build_test_settings,
+    make_mock_client,
     mint_jwt,
     seed_admin_and_login,
+    upload_synthetic_index,
 )
-from forseti.app import create_app
 from forseti.jsonutil import loads_object
 
 
@@ -39,21 +37,12 @@ def _seed_versions_and_reports(
         Tuple `(report_1_id, report_2_id)`.
     """
     csrf = seed_admin_and_login(client, clean_db)
-    hdrs = {"x-csrf-token": csrf}
-    client.post(
-        "/api/v1/admin/guardrail-versions",
-        files={"file": ("v1.json", synthetic_index_bytes, "application/json")},
-        headers=hdrs,
-    )
+    upload_synthetic_index(client, csrf, synthetic_index_bytes, "v1.json")
     v2 = loads_object(synthetic_index_bytes)
     assert isinstance(v2, dict)
     v2["guardrails_version"] = "0.1.0-synthetic"
     v2["commit"] = "2" * 40
-    client.post(
-        "/api/v1/admin/guardrail-versions",
-        files={"file": ("v2.json", json.dumps(v2).encode("utf-8"), "application/json")},
-        headers=hdrs,
-    )
+    upload_synthetic_index(client, csrf, json.dumps(v2).encode("utf-8"), "v2.json")
     expired = (datetime.now(UTC).date() - timedelta(days=5)).isoformat()
     future = (datetime.now(UTC).date() + timedelta(days=90)).isoformat()
     rep1 = {
@@ -123,14 +112,7 @@ def test_guardrail_detail_and_repo_diff(
     web_root: Path,
 ) -> None:
     """Verify guardrail detail deviations/history, repo overview, and tag report diff."""
-    jwks = MutableJwksHandler([primary_keypair.jwk])
-    client = TestClient(
-        create_app(
-            build_test_settings(web_root),
-            engine=clean_db,
-            jwks_transport=httpx.MockTransport(jwks.handle),
-        )
-    )
+    client = make_mock_client(clean_db, web_root, primary_keypair)
     r1_id, r2_id = _seed_versions_and_reports(
         client, clean_db, primary_keypair, synthetic_index_bytes
     )
@@ -156,14 +138,7 @@ def test_deviations_dashboard_filters_and_cursor(
     web_root: Path,
 ) -> None:
     """Verify current_deviations filtering by finding and opaque cursor pagination."""
-    jwks = MutableJwksHandler([primary_keypair.jwk])
-    client = TestClient(
-        create_app(
-            build_test_settings(web_root),
-            engine=clean_db,
-            jwks_transport=httpx.MockTransport(jwks.handle),
-        )
-    )
+    client = make_mock_client(clean_db, web_root, primary_keypair)
     _seed_versions_and_reports(client, clean_db, primary_keypair, synthetic_index_bytes)
 
     unk = client.get("/api/v1/deviations", params={"finding": "unknown_id"}).json()

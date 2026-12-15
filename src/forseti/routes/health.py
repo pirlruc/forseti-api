@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Response
 from pydantic import BaseModel
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from forseti.db import current_db_revision, expected_head_revision
 from forseti.errors import json_model, problem
@@ -50,7 +51,7 @@ class _HealthController:
                 conn.execute(text("SELECT 1"))
             current = current_db_revision(self._engine)
             expected = expected_head_revision(self._settings.database_url)
-        except Exception:
+        except (SQLAlchemyError, OSError):
             return problem(503, "not_ready", "Database is unreachable.")
         if current != expected:
             return problem(

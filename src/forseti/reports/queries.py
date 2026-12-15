@@ -4,15 +4,23 @@ from __future__ import annotations
 
 import base64
 import json
+from dataclasses import dataclass
 from datetime import date
 
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func, literal, select
 from sqlalchemy.orm import Session
 
-from forseti.jsonutil import loads_object
+from forseti.jsonutil import decode_cursor_object
 from forseti.models import CurrentDeviationView, Deviation, Repo, Report
-from forseti.reports.diff import DeviationSummary, ReportDiffResponse, compute_diff, to_summary
+from forseti.reports.diff import (
+    DeviationFields,
+    DeviationSummary,
+    ReportDiffResponse,
+    compute_diff,
+    deviation_fields_from_row,
+    to_summary,
+)
 
 
 class RepoSummary(BaseModel):
@@ -65,8 +73,8 @@ class ReportDetail(BaseModel):
     deviations: list[DeviationSummary]
 
 
-class CurrentDeviationItem(BaseModel):
-    """One row from the current_deviations dashboard view."""
+class CurrentDeviationItem(DeviationFields):
+    """Single row returned by GET /api/v1/deviations."""
 
     id: int
     report_id: int
@@ -74,17 +82,6 @@ class CurrentDeviationItem(BaseModel):
     report_tag: str
     report_received_at: str
     report_status: str
-    gid: str
-    key: str | None
-    org_default: str | None
-    repo_value: str | None
-    why: str
-    owner: str
-    epic: str
-    approved_by: str | None
-    review: str
-    details: str | None
-    findings: list[str]
 
 
 class DeviationsPage(BaseModel):
@@ -119,14 +116,11 @@ def decode_id_cursor(cursor: str) -> int:
     Raises:
         ValueError: When cursor is malformed.
     """
-    try:
-        raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
-        parsed = loads_object(raw)
-    except Exception as exc:
-        raise ValueError("invalid_cursor") from exc
-    if not isinstance(parsed, dict) or not isinstance(parsed.get("id"), int):
+    parsed = decode_cursor_object(cursor)
+    id_val = parsed.get("id")
+    if not isinstance(id_val, int):
         raise ValueError("invalid_cursor")
-    return int(parsed["id"])
+    return id_val
 
 
 def _repo_summary_from_row(db: Session, repo: Repo) -> RepoSummary:
@@ -302,72 +296,58 @@ def get_report_diff(
     )
 
 
-def _deviation_predicates(
-    *,
-    gid: str | None,
-    repo: str | None,
-    finding: str | None,
-    review_before: date | None,
-    after_id: int | None,
-) -> list[ColumnElement[bool]]:
+@dataclass(frozen=True)
+class DeviationFilter:
+    """Filter parameters for querying current deviations."""
+
+    gid: str | None = None
+    repo: str | None = None
+    finding: str | None = None
+    review_before: date | None = None
+    after_id: int | None = None
+
+
+def _deviation_predicates(flt: DeviationFilter) -> list[ColumnElement[bool]]:
     """Build optional WHERE predicates for a current_deviations query.
 
     Args:
-        gid: Optional guardrail ID.
-        repo: Optional repo full_name.
-        finding: Optional finding code.
-        review_before: Optional review date upper bound.
-        after_id: Optional exclusive cursor ID.
+        flt: Deviation filter parameters.
 
     Returns:
         List of SQLAlchemy boolean column expressions.
     """
     view = CurrentDeviationView
     preds: list[ColumnElement[bool]] = []
-    if gid:
-        preds.append(view.gid == gid)
-    if repo:
-        preds.append(view.repo_full_name == repo)
-    if finding:
-        preds.append(literal(finding) == func.any(view.findings))
-    if review_before is not None:
-        preds.append(view.review <= review_before)
-    if after_id is not None:
-        preds.append(view.id > after_id)
+    if flt.gid:
+        preds.append(view.gid == flt.gid)
+    if flt.repo:
+        preds.append(view.repo_full_name == flt.repo)
+    if flt.finding:
+        preds.append(literal(flt.finding) == func.any(view.findings))
+    if flt.review_before is not None:
+        preds.append(view.review <= flt.review_before)
+    if flt.after_id is not None:
+        preds.append(view.id > flt.after_id)
     return preds
 
 
 def query_current_deviations(
     db: Session,
+    flt: DeviationFilter | None = None,
     *,
-    gid: str | None = None,
-    repo: str | None = None,
-    finding: str | None = None,
-    review_before: date | None = None,
-    after_id: int | None = None,
     limit: int = 50,
 ) -> DeviationsPage:
     """Query the current_deviations SQL view with filters and cursor pagination.
 
     Args:
         db: Active database session.
-        gid: Optional exact guardrail ID filter.
-        repo: Optional exact repository full_name filter.
-        finding: Optional finding token filter.
-        review_before: Optional inclusive upper bound on review date.
-        after_id: Optional exclusive cursor ID.
+        flt: Optional deviation filter parameters.
         limit: Maximum page size (1..200).
 
     Returns:
         DeviationsPage with items and optional next_cursor.
     """
-    preds = _deviation_predicates(
-        gid=gid,
-        repo=repo,
-        finding=finding,
-        review_before=review_before,
-        after_id=after_id,
-    )
+    preds = _deviation_predicates(flt or DeviationFilter())
     rows = db.scalars(
         select(CurrentDeviationView)
         .where(*preds)
@@ -376,25 +356,15 @@ def query_current_deviations(
     ).all()
     has_more = len(rows) > limit
     items = [
-        CurrentDeviationItem(
-            id=row.id,
-            report_id=row.report_id,
-            repo_full_name=row.repo_full_name,
-            report_tag=row.report_tag,
-            report_received_at=row.report_received_at.isoformat(),
-            report_status=row.report_status,
-            gid=row.gid,
-            key=row.key,
-            org_default=row.org_default,
-            repo_value=row.repo_value,
-            why=row.why,
-            owner=row.owner,
-            epic=row.epic,
-            approved_by=row.approved_by,
-            review=row.review.isoformat(),
-            details=row.details,
-            findings=list(row.findings),
-        )
+        CurrentDeviationItem.model_validate({
+            "id": row.id,
+            "report_id": row.report_id,
+            "repo_full_name": row.repo_full_name,
+            "report_tag": row.report_tag,
+            "report_received_at": row.report_received_at.isoformat(),
+            "report_status": row.report_status,
+            **deviation_fields_from_row(row),
+        })
         for row in rows[:limit]
     ]
     next_cursor = encode_id_cursor(items[-1].id) if has_more and items else None

@@ -14,7 +14,9 @@ from conftest import (
     MutableJwksHandler,
     OidcKeyPair,
     build_test_settings,
+    make_mock_client,
     seed_admin_and_login,
+    upload_synthetic_index,
 )
 from forseti.app import create_app
 from forseti.jsonutil import loads_object
@@ -49,14 +51,7 @@ def test_empty_catalog_and_idempotent_upload(
     web_root: Path,
 ) -> None:
     """Verify empty catalog responses and idempotent multipart index uploads."""
-    jwks = MutableJwksHandler([primary_keypair.jwk])
-    client = TestClient(
-        create_app(
-            build_test_settings(web_root),
-            engine=clean_db,
-            jwks_transport=httpx.MockTransport(jwks.handle),
-        )
-    )
+    client = make_mock_client(clean_db, web_root, primary_keypair)
     csrf = seed_admin_and_login(client, clean_db)
     assert client.get("/api/v1/guardrails").json()["items"] == []
     assert client.get("/api/v1/packs").json() == []
@@ -83,26 +78,10 @@ def test_catalog_search_facets_and_pagination(
     web_root: Path,
 ) -> None:
     """Verify ranked search, language/deprecated filters, facets, and cursor pagination."""
-    jwks = MutableJwksHandler([primary_keypair.jwk])
-    client = TestClient(
-        create_app(
-            build_test_settings(web_root),
-            engine=clean_db,
-            jwks_transport=httpx.MockTransport(jwks.handle),
-        )
-    )
+    client = make_mock_client(clean_db, web_root, primary_keypair)
     csrf = seed_admin_and_login(client, clean_db)
-    hdrs = {"x-csrf-token": csrf}
-    client.post(
-        "/api/v1/admin/guardrail-versions",
-        files={"file": ("v1.json", synthetic_index_bytes, "application/json")},
-        headers=hdrs,
-    )
-    client.post(
-        "/api/v1/admin/guardrail-versions",
-        files={"file": ("v2.json", _make_v2_index(synthetic_index_bytes), "application/json")},
-        headers=hdrs,
-    )
+    upload_synthetic_index(client, csrf, synthetic_index_bytes, "v1.json")
+    upload_synthetic_index(client, csrf, _make_v2_index(synthetic_index_bytes), "v2.json")
 
     cov = client.get("/api/v1/guardrails", params={"q": "coverage", "language": "python"}).json()
     assert cov["version_tag"] == "0.1.0-synthetic"

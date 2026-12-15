@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from forseti.auth.service import utc_now
@@ -205,8 +205,9 @@ def import_index_bytes(
     digest = hashlib.sha256(raw_bytes).hexdigest()
     existing = db.scalar(select(GuardrailVersion).where(GuardrailVersion.index_sha256 == digest))
     if existing is not None:
-        count = len(
-            db.scalars(select(Guardrail.id).where(Guardrail.version_id == existing.id)).all()
+        count = int(
+            db.scalar(select(func.count(Guardrail.id)).where(Guardrail.version_id == existing.id))
+            or 0
         )
         return ImportResult(
             version_id=existing.id,

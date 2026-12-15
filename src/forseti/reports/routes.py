@@ -8,7 +8,7 @@ from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
 from forseti.auth.gate import authenticate_request, client_ip
@@ -29,6 +29,7 @@ from forseti.oidc.verifier import (
 from forseti.reports.diff import ReportDiffResponse
 from forseti.reports.ingest import ingest_report
 from forseti.reports.queries import (
+    DeviationFilter,
     DeviationsPage,
     ReportDetail,
     ReportListItem,
@@ -44,6 +45,17 @@ from forseti.reports.queries import (
 from forseti.settings import Settings
 
 _LOGGER = logging.getLogger("forseti.ingest")
+
+
+class DeviationQueryParams(BaseModel):
+    """Query parameters for GET /api/v1/deviations."""
+
+    gid: str | None = None
+    repo: str | None = None
+    finding: str | None = None
+    review_before: date | None = None
+    cursor: str | None = None
+    limit: int = Field(default=50, ge=1, le=200)
 
 
 class IngestResponse(BaseModel):
@@ -248,31 +260,21 @@ class _ReportsController:
     def get_deviations(
         self,
         request: Request,
-        gid: str | None = None,
-        repo: str | None = None,
-        finding: str | None = None,
-        review_before: date | None = None,
-        cursor: str | None = None,
-        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        params: Annotated[DeviationQueryParams, Query()],
     ) -> Response:
         """List current deviations across all tracked repositories.
 
         Args:
             request: Incoming authenticated session request.
-            gid: Optional exact guardrail ID filter.
-            repo: Optional exact repository full_name filter.
-            finding: Optional finding token filter.
-            review_before: Optional inclusive review date cutoff.
-            cursor: Optional opaque pagination cursor.
-            limit: Maximum items per page (1..200).
+            params: Query filter and pagination parameters.
 
         Returns:
             Cursor-paginated DeviationsPage JSON response.
         """
         after_id: int | None = None
-        if cursor is not None:
+        if params.cursor is not None:
             try:
-                after_id = decode_id_cursor(cursor)
+                after_id = decode_id_cursor(params.cursor)
             except ValueError:
                 return coded("invalid_cursor")
         with self._sessions() as db:
@@ -280,12 +282,14 @@ class _ReportsController:
                 return coded("unauthenticated")
             page = query_current_deviations(
                 db,
-                gid=gid,
-                repo=repo,
-                finding=finding,
-                review_before=review_before,
-                after_id=after_id,
-                limit=limit,
+                DeviationFilter(
+                    gid=params.gid,
+                    repo=params.repo,
+                    finding=params.finding,
+                    review_before=params.review_before,
+                    after_id=after_id,
+                ),
+                limit=params.limit,
             )
         return json_model(page, status_code=200)
 

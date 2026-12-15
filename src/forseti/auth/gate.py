@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from fastapi import Request
+from fastapi import Request, Response
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -148,3 +148,26 @@ def csrf_valid(request: Request, auth: AuthContext, settings: Settings) -> bool:
     """
     submitted = request.headers.get("x-csrf-token")
     return tokens_match(settings.session_secret, auth.csrf_hash, submitted)
+
+
+def require_auth_and_csrf(
+    request: Request,
+    db: Session,
+    settings: Settings,
+) -> tuple[AuthContext | None, Response | None]:
+    """Authenticate an interactive request and verify its CSRF token.
+
+    Args:
+        request: Incoming mutating HTTP request.
+        db: Active database session.
+        settings: Runtime settings.
+
+    Returns:
+        `(auth, None)` on success, or `(None, error_response)` on failure.
+    """
+    auth = authenticate_request(request, db, settings)
+    if auth is None:
+        return None, coded("unauthenticated")
+    if not csrf_valid(request, auth, settings):
+        return None, coded("csrf_invalid")
+    return auth, None

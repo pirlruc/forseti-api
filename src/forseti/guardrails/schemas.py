@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from functools import lru_cache
-from importlib import resources
+from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
 
 from forseti.jsonutil import loads_object
+
+_SCHEMAS_DIR = Path(__file__).resolve().parent.parent / "schemas"
 
 
 @lru_cache(maxsize=4)
@@ -23,7 +25,7 @@ def _load_validator(filename: str) -> Draft202012Validator:
     Raises:
         RuntimeError: When the vendored schema file is not a JSON object.
     """
-    text = resources.files("forseti.schemas").joinpath(filename).read_text(encoding="utf-8")
+    text = (_SCHEMAS_DIR / filename).read_text(encoding="utf-8")
     schema_obj = loads_object(text)
     if not isinstance(schema_obj, dict):
         raise RuntimeError(f"Invalid schema document: {filename}")

@@ -10,6 +10,18 @@ from starlette.responses import FileResponse
 from forseti.errors import coded, stamp_security_headers
 
 
+def _collect_assets(root_dir: Path) -> dict[str, Path]:
+    """Index all regular files under root_dir by POSIX relative path.
+
+    Args:
+        root_dir: Resolved SPA root directory.
+
+    Returns:
+        Mapping from relative POSIX path to resolved file Path.
+    """
+    return {p.relative_to(root_dir).as_posix(): p for p in root_dir.rglob("*") if p.is_file()}
+
+
 def mount_spa(app: FastAPI, web_root: str) -> None:
     """Register fallback routes serving the built forseti-web SPA from web_root.
 
@@ -35,8 +47,8 @@ def mount_spa(app: FastAPI, web_root: str) -> None:
         if not root_dir.is_dir():
             return coded("not_found")
         if full_path:
-            candidate = (root_dir / full_path).resolve()
-            if candidate.is_relative_to(root_dir) and candidate.is_file():
+            candidate = _collect_assets(root_dir).get(full_path)
+            if candidate is not None:
                 return stamp_security_headers(FileResponse(candidate))
         index_file = root_dir / "index.html"
         if index_file.is_file():

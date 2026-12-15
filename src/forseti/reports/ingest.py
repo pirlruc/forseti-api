@@ -206,31 +206,29 @@ def _store_deviations(
     return summarize_findings(all_findings)
 
 
-def _create_new_report(
-    db: Session,
-    *,
-    repo_id: int,
-    claims: OidcClaims,
-    payload: dict[str, object],
-    payload_sha256: str,
-    now: datetime,
-    today: date,
-) -> IngestOutcome:
+@dataclass(frozen=True)
+class _NewReportInput:
+    """Bundled parameters for creating a new Report row."""
+
+    repo_id: int
+    claims: OidcClaims
+    payload: dict[str, object]
+    payload_sha256: str
+    now: datetime
+    today: date
+
+
+def _create_new_report(db: Session, spec: _NewReportInput) -> IngestOutcome:
     """Create a new Report row plus its Deviation entries inside caller's transaction.
 
     Args:
         db: Active database session.
-        repo_id: Owning repository ID.
-        claims: Verified OIDC claims.
-        payload: Validated report JSON object.
-        payload_sha256: SHA-256 hex digest of raw request bytes.
-        now: Current UTC timestamp.
-        today: Current UTC date.
+        spec: Bundled report creation inputs.
 
     Returns:
         IngestOutcome with status 201 or 202.
     """
-    gr_commit = _extract_guardrails_commit(payload)
+    gr_commit = _extract_guardrails_commit(spec.payload)
     version = (
         db.scalar(select(GuardrailVersion).where(GuardrailVersion.commit_sha == gr_commit))
         if gr_commit is not None
@@ -239,24 +237,24 @@ def _create_new_report(
     catalog = load_catalog_lookup(db, version.id) if version is not None else None
     status = "accepted" if version is not None else "pending_version"
     report = Report(
-        repo_id=repo_id,
-        tag=claims.tag,
-        sha=claims.sha,
-        ref=claims.ref,
-        workflow_ref=claims.job_workflow_ref,
-        run_id=claims.run_id,
-        run_attempt=claims.run_attempt,
+        repo_id=spec.repo_id,
+        tag=spec.claims.tag,
+        sha=spec.claims.sha,
+        ref=spec.claims.ref,
+        workflow_ref=spec.claims.job_workflow_ref,
+        run_id=spec.claims.run_id,
+        run_attempt=spec.claims.run_attempt,
         guardrails_commit=gr_commit,
         guardrails_version_id=version.id if version is not None else None,
-        payload_sha256=payload_sha256,
-        payload=payload,
-        received_at=now,
+        payload_sha256=spec.payload_sha256,
+        payload=spec.payload,
+        received_at=spec.now,
         status=status,
     )
     db.add(report)
     db.flush()
     summary = _store_deviations(
-        db, report_id=report.id, payload=payload, catalog=catalog, today=today
+        db, report_id=report.id, payload=spec.payload, catalog=catalog, today=spec.today
     )
     return IngestOutcome(
         http_status=201 if status == "accepted" else 202,
@@ -307,12 +305,14 @@ def ingest_report(
         else:
             outcome = _create_new_report(
                 db,
-                repo_id=repo.id,
-                claims=claims,
-                payload=payload,
-                payload_sha256=payload_sha256,
-                now=now,
-                today=today,
+                _NewReportInput(
+                    repo_id=repo.id,
+                    claims=claims,
+                    payload=payload,
+                    payload_sha256=payload_sha256,
+                    now=now,
+                    today=today,
+                ),
             )
         db.commit()
         return outcome

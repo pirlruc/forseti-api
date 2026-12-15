@@ -130,8 +130,6 @@ def fetch_and_import_release(
             index_resp.raise_for_status()
             sha_resp = client.get(sha_url, headers=bin_headers)
             sha_resp.raise_for_status()
-    except ImportErrorDetail:
-        raise
     except (httpx.HTTPError, ValueError) as exc:
         raise ImportErrorDetail(
             "upstream_error", "Upstream GitHub Releases request failed."

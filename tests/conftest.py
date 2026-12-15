@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import socket
 from collections.abc import Generator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -18,15 +19,89 @@ from jwt.algorithms import RSAAlgorithm
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session
 
+from forseti.app import create_app
 from forseti.auth.service import create_user
 from forseti.db import create_db_engine, make_session_factory, run_migrations
 from forseti.jsonutil import loads_object
 from forseti.settings import DEFAULT_OIDC_ISSUER, Settings
 
-TEST_DB_URL = os.environ.get(
-    "FORSETI_DATABASE_URL",
-    "postgresql+psycopg://forseti:forseti-test-password@127.0.0.1:54330/forseti",
-)
+
+def _dict_val(obj: object, key: str) -> object:
+    """Return dict value for key when obj is a dict, else None."""
+    return obj.get(key) if isinstance(obj, dict) else None
+
+
+def _find_postgres_container_id(client: httpx.Client) -> str | None:
+    """Return the running Postgres container ID from the Docker daemon.
+
+    Args:
+        client: Docker socket HTTP client.
+
+    Returns:
+        Container ID string when found, else None.
+    """
+    containers = loads_object(client.get("/containers/json").content)
+    if not isinstance(containers, list):
+        return None
+    for entry in containers:
+        if not isinstance(entry, dict):
+            continue
+        names = entry.get("Names")
+        if isinstance(names, list) and any("postgres" in str(n) for n in names):
+            cid = entry.get("Id")
+            if isinstance(cid, str):
+                return cid
+    return None
+
+
+def _docker_bridge_db_url() -> str | None:
+    """Connect the running Postgres test container to our Docker network via socket.
+
+    Returns:
+        Resolved Postgres connection URL on the shared Docker network, or None.
+    """
+    sock = Path("/var/run/docker.sock")
+    if not sock.exists():
+        return None
+    my_id = Path("/etc/hostname").read_text(encoding="utf-8").strip()
+    with httpx.Client(
+        transport=httpx.HTTPTransport(uds=str(sock)), base_url="http://docker"
+    ) as client:
+        me_obj = loads_object(client.get(f"/containers/{my_id}/json").content)
+        nets = _dict_val(_dict_val(me_obj, "NetworkSettings"), "Networks")
+        if not isinstance(nets, dict) or not nets:
+            return None
+        net_name = str(next(iter(nets)))
+        pg_id = _find_postgres_container_id(client)
+        if pg_id is None:
+            return None
+        client.post(f"/networks/{net_name}/connect", json={"Container": pg_id})
+        pg_obj = loads_object(client.get(f"/containers/{pg_id}/json").content)
+        pg_nets = _dict_val(_dict_val(pg_obj, "NetworkSettings"), "Networks")
+        ip_addr = _dict_val(_dict_val(pg_nets, net_name), "IPAddress")
+        if isinstance(ip_addr, str) and ip_addr:
+            return f"postgresql+psycopg://forseti@{ip_addr}:5432/forseti"
+    return None
+
+
+def _resolve_test_db_url() -> str:
+    """Resolve the Postgres URL for host-native or containerized CI test runs.
+
+    Returns:
+        SQLAlchemy Postgres connection URL.
+    """
+    explicit = os.environ.get("FORSETI_DATABASE_URL")
+    if explicit:
+        return explicit
+    default_url = "postgresql+psycopg://forseti:forseti-test-password@127.0.0.1:54330/forseti"
+    try:
+        with socket.create_connection(("127.0.0.1", 54330), timeout=0.5):
+            return default_url
+    except OSError:
+        return _docker_bridge_db_url() or default_url
+
+
+TEST_DB_URL = _resolve_test_db_url()
 TEST_AUDIENCE = "https://forseti-ingest.example.invalid"
 TEST_SECRET = "forseti-test-session-secret-at-least-32-bytes"
 FIXTURE_INDEX_PATH = Path(__file__).parent / "fixtures" / "synthetic_index.json"
@@ -130,8 +205,8 @@ class MutableJwksHandler:
         return httpx.Response(200, json={"keys": self.keys})
 
 
-@pytest.fixture(scope="session")
-def db_engine() -> Generator[Engine]:
+@pytest.fixture(scope="session", name="db_engine")
+def _session_db_engine() -> Generator[Engine]:
     """Run migrations once per test session and provide a shared Engine.
 
     Yields:
@@ -232,7 +307,7 @@ def web_root(tmp_path: Path) -> Path:
 
 
 def build_test_settings(
-    web_root: Path,
+    spa_root: Path,
     *,
     env: str = "test",
     trusted_proxy: bool = False,
@@ -244,7 +319,7 @@ def build_test_settings(
     """Create a Settings instance tailored for isolated test execution.
 
     Args:
-        web_root: Temporary web root path.
+        spa_root: Temporary web root path.
         env: Environment name (`test` or `production`).
         trusted_proxy: Whether to honor proxy headers.
         cookie_secure: Whether cookies require HTTPS.
@@ -267,7 +342,7 @@ def build_test_settings(
         session_secret=TEST_SECRET,
         cookie_secure=cookie_secure,
         trusted_proxy=trusted_proxy,
-        web_root=str(web_root),
+        web_root=str(spa_root),
         ip_rate_limit_per_min=ip_rate_limit,
         repo_rate_limit_per_min=repo_rate_limit,
     )
@@ -303,3 +378,49 @@ def seed_admin_and_login(
     csrf = resp.cookies.get("forseti_csrf") or resp.cookies.get("__Host-forseti_csrf")
     assert csrf is not None
     return str(csrf)
+
+
+def make_mock_client(
+    engine: Engine,
+    spa_root: Path,
+    keypair: OidcKeyPair,
+) -> TestClient:
+    """Create a FastAPI TestClient wired to a mock JWKS handler.
+
+    Args:
+        engine: Bound SQLAlchemy test engine.
+        spa_root: Temporary web root directory.
+        keypair: OIDC signing keypair.
+
+    Returns:
+        Configured FastAPI TestClient.
+    """
+    jwks = MutableJwksHandler([keypair.jwk])
+    return TestClient(
+        create_app(
+            build_test_settings(spa_root),
+            engine=engine,
+            jwks_transport=httpx.MockTransport(jwks.handle),
+        )
+    )
+
+
+def upload_synthetic_index(
+    client: TestClient,
+    csrf: str,
+    index_bytes: bytes,
+    filename: str = "v1.json",
+) -> None:
+    """Upload a synthetic guardrails index via the admin endpoint.
+
+    Args:
+        client: Authenticated FastAPI TestClient.
+        csrf: Active session CSRF token.
+        index_bytes: Raw JSON index payload bytes.
+        filename: Multipart upload filename.
+    """
+    client.post(
+        "/api/v1/admin/guardrail-versions",
+        files={"file": (filename, index_bytes, "application/json")},
+        headers={"x-csrf-token": csrf},
+    )

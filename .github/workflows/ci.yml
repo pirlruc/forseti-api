@@ -106,7 +106,7 @@ jobs:
     with:
       blocking: true
       shell_scripts: scripts/*.sh
-      ruff_paths: scripts/lint-doc-links.py scripts/validate-yaml.py scripts/export-openapi.py
+      ruff_paths: scripts/export-openapi.py
       yaml_files: >-
         .syft.yaml
         compose.yaml

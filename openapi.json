@@ -36,7 +36,7 @@
         "type": "object"
       },
       "CurrentDeviationItem": {
-        "description": "One row from the current_deviations dashboard view.",
+        "description": "Single row returned by GET /api/v1/deviations.",
         "properties": {
           "approved_by": {
             "anyOf": [
@@ -146,12 +146,6 @@
           }
         },
         "required": [
-          "id",
-          "report_id",
-          "repo_full_name",
-          "report_tag",
-          "report_received_at",
-          "report_status",
           "gid",
           "key",
           "org_default",
@@ -162,7 +156,13 @@
           "approved_by",
           "review",
           "details",
-          "findings"
+          "findings",
+          "id",
+          "report_id",
+          "repo_full_name",
+          "report_tag",
+          "report_received_at",
+          "report_status"
         ],
         "title": "CurrentDeviationItem",
         "type": "object"
@@ -300,7 +300,6 @@
           }
         },
         "required": [
-          "id",
           "gid",
           "key",
           "org_default",
@@ -311,7 +310,8 @@
           "approved_by",
           "review",
           "details",
-          "findings"
+          "findings",
+          "id"
         ],
         "title": "DeviationSummary",
         "type": "object"
@@ -1626,7 +1626,7 @@
     },
     "/api/v1/deviations": {
       "get": {
-        "description": "List current deviations across all tracked repositories.\n\nArgs:\n    request: Incoming authenticated session request.\n    gid: Optional exact guardrail ID filter.\n    repo: Optional exact repository full_name filter.\n    finding: Optional finding token filter.\n    review_before: Optional inclusive review date cutoff.\n    cursor: Optional opaque pagination cursor.\n    limit: Maximum items per page (1..200).\n\nReturns:\n    Cursor-paginated DeviationsPage JSON response.",
+        "description": "List current deviations across all tracked repositories.\n\nArgs:\n    request: Incoming authenticated session request.\n    params: Query filter and pagination parameters.\n\nReturns:\n    Cursor-paginated DeviationsPage JSON response.",
         "operationId": "get_deviations_api_v1_deviations_get",
         "parameters": [
           {
@@ -1779,7 +1779,7 @@
     },
     "/api/v1/guardrails": {
       "get": {
-        "description": "Search guardrails with ranking, filters, and cursor pagination.\n\nArgs:\n    request: Authenticated HTTP request.\n    q: Optional search query string.\n    pack: Optional pack directory filter.\n    kind: Optional pack kind (`language` or `domain`).\n    language: Optional language tag filter.\n    category: Optional category token filter.\n    version: Optional version tag (defaults to latest).\n    deprecated: Optional deprecated boolean filter.\n    cursor: Optional opaque continuation cursor.\n    limit: Maximum items per page (1..200).\n\nReturns:\n    GuardrailSearchPage JSON response.",
+        "description": "Search guardrails with ranking, filters, and cursor pagination.\n\nArgs:\n    request: Authenticated HTTP request.\n    params: Query filter and pagination parameters.\n\nReturns:\n    GuardrailSearchPage JSON response.",
         "operationId": "get_guardrails_api_v1_guardrails_get",
         "parameters": [
           {

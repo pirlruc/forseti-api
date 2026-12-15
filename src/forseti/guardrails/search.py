@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Float, Numeric, case, cast, func, literal, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
-from forseti.jsonutil import loads_object
+from forseti.jsonutil import decode_cursor_object
 from forseti.models import (
     Category,
     CurrentDeviationView,
@@ -180,18 +180,12 @@ def decode_search_cursor(cursor: str) -> tuple[float, str]:
     Raises:
         ValueError: When cursor is malformed.
     """
-    try:
-        raw = base64.urlsafe_b64decode(cursor.encode("ascii"))
-        parsed = loads_object(raw)
-    except Exception as exc:
-        raise ValueError("invalid_cursor") from exc
-    if (
-        not isinstance(parsed, dict)
-        or not isinstance(parsed.get("r"), (int, float))
-        or not isinstance(parsed.get("g"), str)
-    ):
+    parsed = decode_cursor_object(cursor)
+    r_val = parsed.get("r")
+    g_val = parsed.get("g")
+    if not isinstance(r_val, (int, float)) or not isinstance(g_val, str):
         raise ValueError("invalid_cursor")
-    return float(parsed["r"]), str(parsed["g"])
+    return float(r_val), g_val
 
 
 def resolve_version(db: Session, version_tag: str | None) -> GuardrailVersion | None:

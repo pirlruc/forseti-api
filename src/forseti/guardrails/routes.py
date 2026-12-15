@@ -9,7 +9,7 @@ from fastapi import APIRouter, File, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
-from forseti.auth.gate import authenticate_request, csrf_valid
+from forseti.auth.gate import authenticate_request, require_auth_and_csrf
 from forseti.errors import coded, json_model, json_model_list
 from forseti.guardrails.fetcher import fetch_and_import_release
 from forseti.guardrails.importer import ImportErrorDetail, ImportResult, import_index_bytes
@@ -32,6 +32,20 @@ from forseti.guardrails.search import (
 from forseti.settings import Settings
 
 _MAX_INDEX_UPLOAD_BYTES = 16 * 1024 * 1024
+
+
+class SearchQueryParams(BaseModel):
+    """Query parameters for GET /api/v1/guardrails."""
+
+    q: str | None = None
+    pack: str | None = None
+    kind: str | None = None
+    language: str | None = None
+    category: str | None = None
+    version: str | None = None
+    deprecated: bool | None = None
+    cursor: str | None = None
+    limit: int = Field(default=50, ge=1, le=200)
 
 
 class FetchVersionRequest(BaseModel):
@@ -90,52 +104,36 @@ class _GuardrailsController:
     def get_guardrails(
         self,
         request: Request,
-        q: str | None = None,
-        pack: str | None = None,
-        kind: str | None = None,
-        language: str | None = None,
-        category: str | None = None,
-        version: str | None = None,
-        deprecated: bool | None = None,
-        cursor: str | None = None,
-        limit: Annotated[int, Query(ge=1, le=200)] = 50,
+        params: Annotated[SearchQueryParams, Query()],
     ) -> Response:
         """Search guardrails with ranking, filters, and cursor pagination.
 
         Args:
             request: Authenticated HTTP request.
-            q: Optional search query string.
-            pack: Optional pack directory filter.
-            kind: Optional pack kind (`language` or `domain`).
-            language: Optional language tag filter.
-            category: Optional category token filter.
-            version: Optional version tag (defaults to latest).
-            deprecated: Optional deprecated boolean filter.
-            cursor: Optional opaque continuation cursor.
-            limit: Maximum items per page (1..200).
+            params: Query filter and pagination parameters.
 
         Returns:
             GuardrailSearchPage JSON response.
         """
         decoded_cursor: tuple[float, str] | None = None
-        if cursor is not None:
+        if params.cursor is not None:
             try:
-                decoded_cursor = decode_search_cursor(cursor)
+                decoded_cursor = decode_search_cursor(params.cursor)
             except ValueError:
                 return coded("invalid_cursor")
         filters = SearchFilters(
-            q=q,
-            pack=pack,
-            kind=kind,
-            language=language,
-            category=category,
-            version=version,
-            deprecated=deprecated,
+            q=params.q,
+            pack=params.pack,
+            kind=params.kind,
+            language=params.language,
+            category=params.category,
+            version=params.version,
+            deprecated=params.deprecated,
         )
         with self._sessions() as db:
             if authenticate_request(request, db, self._settings) is None:
                 return coded("unauthenticated")
-            page = search_guardrails(db, filters, cursor=decoded_cursor, limit=limit)
+            page = search_guardrails(db, filters, cursor=decoded_cursor, limit=params.limit)
         return json_model(page, status_code=200)
 
     def get_facets(
@@ -246,11 +244,9 @@ class _GuardrailsController:
             ImportVersionResponse JSON (201 created or 200 idempotent).
         """
         with self._sessions() as db:
-            auth = authenticate_request(request, db, self._settings)
-            if auth is None:
-                return coded("unauthenticated")
-            if not csrf_valid(request, auth, self._settings):
-                return coded("csrf_invalid")
+            _, err = require_auth_and_csrf(request, db, self._settings)
+            if err is not None:
+                return err
             raw = await file.read(_MAX_INDEX_UPLOAD_BYTES + 1)
             if len(raw) > _MAX_INDEX_UPLOAD_BYTES:
                 return coded("body_too_large")
@@ -271,11 +267,9 @@ class _GuardrailsController:
             ImportVersionResponse JSON (201 created or 200 idempotent).
         """
         with self._sessions() as db:
-            auth = authenticate_request(request, db, self._settings)
-            if auth is None:
-                return coded("unauthenticated")
-            if not csrf_valid(request, auth, self._settings):
-                return coded("csrf_invalid")
+            _, err = require_auth_and_csrf(request, db, self._settings)
+            if err is not None:
+                return err
             try:
                 result = fetch_and_import_release(
                     db,

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import uvicorn
 from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from forseti.auth.service import create_user, utc_now
 from forseti.db import create_db_engine, make_session_factory, run_migrations
@@ -228,7 +229,7 @@ def run_cli(argv: Sequence[str], settings: Settings | None = None) -> int:
         return 2
     try:
         return _dispatch(argv[0], argv[1:], cfg)
-    except Exception as exc:
+    except (SQLAlchemyError, OSError, RuntimeError, ValueError, KeyError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
