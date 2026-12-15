@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import base64
 import json
-from dataclasses import dataclass
 
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Float, Numeric, case, cast, func, literal, or_, select
@@ -141,8 +140,7 @@ class GuardrailDetailResponse(BaseModel):
     history: list[GuardrailHistoryEntry]
 
 
-@dataclass(frozen=True)
-class SearchFilters:
+class SearchFilters(BaseModel):
     """Filter inputs for guardrail catalog queries."""
 
     q: str | None = None

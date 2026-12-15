@@ -34,16 +34,9 @@ from forseti.settings import Settings
 _MAX_INDEX_UPLOAD_BYTES = 16 * 1024 * 1024
 
 
-class SearchQueryParams(BaseModel):
+class SearchQueryParams(SearchFilters):
     """Query parameters for GET /api/v1/guardrails."""
 
-    q: str | None = None
-    pack: str | None = None
-    kind: str | None = None
-    language: str | None = None
-    category: str | None = None
-    version: str | None = None
-    deprecated: bool | None = None
     cursor: str | None = None
     limit: int = Field(default=50, ge=1, le=200)
 

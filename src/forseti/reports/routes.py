@@ -105,8 +105,8 @@ class _ReportsController:
         self._ip_limiter = ip_limiter
         self._repo_limiter = repo_limiter
 
-    async def post_report(self, request: Request) -> Response:
-        """Ingest a tag-time deviation report authenticated by GitHub Actions OIDC.
+    async def _ingest_from_request(self, request: Request) -> Response:
+        """Verify OIDC token, validate payload, and persist the report.
 
         Args:
             request: Incoming HTTP request with Bearer JWT and JSON body.
@@ -115,35 +115,22 @@ class _ReportsController:
             JSONResponse with status 201, 200, or 202, or RFC 9457 error.
         """
         started = time.monotonic()
-        allowed, retry_after = self._ip_limiter.check(client_ip(request, self._settings))
-        if not allowed:
-            return coded("rate_limited", headers={"Retry-After": str(retry_after)})
-        try:
-            raw_body = await read_bounded_body(request)
-            token = extract_bearer_token(request.headers.get("authorization"))
-            claims = verify_oidc_token(token, self._settings, self._jwks)
-            repo_ok, repo_wait = self._repo_limiter.check(claims.repository_id)
-            if not repo_ok:
-                return coded("rate_limited", headers={"Retry-After": str(repo_wait)})
-            body = _parse_json_object(raw_body)
-            check_claim_consistency(body, claims)
-            errors = validate_report_payload(body)
-            if errors:
-                return coded("schema_invalid", detail=errors[0])
-            now = utc_now()
-            with self._sessions() as db:
-                outcome = ingest_report(
-                    db,
-                    claims=claims,
-                    payload=body,
-                    raw_body=raw_body,
-                    now=now,
-                    today=now.date(),
-                )
-        except OidcError as exc:
-            return coded(exc.code, detail=exc.detail)
-
-        duration_ms = round((time.monotonic() - started) * 1000, 2)
+        raw_body = await read_bounded_body(request)
+        token = extract_bearer_token(request.headers.get("authorization"))
+        claims = verify_oidc_token(token, self._settings, self._jwks)
+        repo_ok, repo_wait = self._repo_limiter.check(claims.repository_id)
+        if not repo_ok:
+            return coded("rate_limited", headers={"Retry-After": str(repo_wait)})
+        body = _parse_json_object(raw_body)
+        check_claim_consistency(body, claims)
+        errors = validate_report_payload(body)
+        if errors:
+            return coded("schema_invalid", detail=errors[0])
+        now = utc_now()
+        with self._sessions() as db:
+            outcome = ingest_report(
+                db, claims=claims, payload=body, raw_body=raw_body, now=now, today=now.date()
+            )
         log_event(
             _LOGGER,
             "report_ingested",
@@ -153,14 +140,33 @@ class _ReportsController:
             status=outcome.status,
             http_status=outcome.http_status,
             report_id=outcome.report_id,
-            duration_ms=duration_ms,
+            duration_ms=round((time.monotonic() - started) * 1000, 2),
         )
-        resp_body = IngestResponse(
-            report_id=outcome.report_id,
-            status=outcome.status,
-            findings_summary=outcome.findings_summary,
+        return json_model(
+            IngestResponse(
+                report_id=outcome.report_id,
+                status=outcome.status,
+                findings_summary=outcome.findings_summary,
+            ),
+            status_code=outcome.http_status,
         )
-        return json_model(resp_body, status_code=outcome.http_status)
+
+    async def post_report(self, request: Request) -> Response:
+        """Ingest a tag-time deviation report authenticated by GitHub Actions OIDC.
+
+        Args:
+            request: Incoming HTTP request with Bearer JWT and JSON body.
+
+        Returns:
+            JSONResponse with status 201, 200, or 202, or RFC 9457 error.
+        """
+        allowed, retry_after = self._ip_limiter.check(client_ip(request, self._settings))
+        if not allowed:
+            return coded("rate_limited", headers={"Retry-After": str(retry_after)})
+        try:
+            return await self._ingest_from_request(request)
+        except OidcError as exc:
+            return coded(exc.code, detail=exc.detail)
 
     def get_repos(self, request: Request) -> Response:
         """List all tracked repositories with latest tag and counts.

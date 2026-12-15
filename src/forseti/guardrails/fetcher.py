@@ -82,6 +82,49 @@ def _parse_expected_sha256(checksum_bytes: bytes) -> str:
     return first_token
 
 
+def _download_release_assets(
+    release_url: str,
+    headers: dict[str, str],
+    transport: httpx.BaseTransport | None,
+) -> tuple[bytes, bytes]:
+    """Download the catalog index and its SHA-256 checksum from a GitHub Release.
+
+    Args:
+        release_url: GitHub Releases tag API URL.
+        headers: Authenticated GitHub API headers.
+        transport: Optional httpx transport override.
+
+    Returns:
+        Tuple `(index_bytes, sha_bytes)`.
+
+    Raises:
+        ImportErrorDetail: On upstream HTTP or payload shape failure.
+    """
+    try:
+        with httpx.Client(
+            timeout=_TIMEOUT_SECONDS,
+            transport=transport,
+            follow_redirects=True,
+        ) as client:
+            rel_resp = client.get(release_url, headers=headers)
+            rel_resp.raise_for_status()
+            rel_obj = loads_object(rel_resp.content)
+            if not isinstance(rel_obj, dict) or not isinstance(rel_obj.get("assets"), list):
+                raise ImportErrorDetail("upstream_error", "Unexpected release response shape.")
+            index_url = _find_asset_url(rel_obj["assets"], _ASSET_BASENAME)
+            sha_url = _find_asset_url(rel_obj["assets"], _CHECKSUM_BASENAME)
+            bin_headers = {**headers, "Accept": "application/octet-stream"}
+            index_resp = client.get(index_url, headers=bin_headers)
+            index_resp.raise_for_status()
+            sha_resp = client.get(sha_url, headers=bin_headers)
+            sha_resp.raise_for_status()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise ImportErrorDetail(
+            "upstream_error", "Upstream GitHub Releases request failed."
+        ) from exc
+    return index_resp.content, sha_resp.content
+
+
 def fetch_and_import_release(
     db: Session,
     *,
@@ -111,32 +154,8 @@ def fetch_and_import_release(
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    try:
-        with httpx.Client(
-            timeout=_TIMEOUT_SECONDS,
-            transport=transport,
-            follow_redirects=True,
-        ) as client:
-            rel_resp = client.get(release_url, headers=headers)
-            rel_resp.raise_for_status()
-            rel_obj = loads_object(rel_resp.content)
-            if not isinstance(rel_obj, dict) or not isinstance(rel_obj.get("assets"), list):
-                raise ImportErrorDetail("upstream_error", "Unexpected release response shape.")
-            index_url = _find_asset_url(rel_obj["assets"], _ASSET_BASENAME)
-            sha_url = _find_asset_url(rel_obj["assets"], _CHECKSUM_BASENAME)
-
-            bin_headers = {**headers, "Accept": "application/octet-stream"}
-            index_resp = client.get(index_url, headers=bin_headers)
-            index_resp.raise_for_status()
-            sha_resp = client.get(sha_url, headers=bin_headers)
-            sha_resp.raise_for_status()
-    except (httpx.HTTPError, ValueError) as exc:
-        raise ImportErrorDetail(
-            "upstream_error", "Upstream GitHub Releases request failed."
-        ) from exc
-
-    index_bytes = index_resp.content
-    expected_sha = _parse_expected_sha256(sha_resp.content)
+    index_bytes, sha_bytes = _download_release_assets(release_url, headers, transport)
+    expected_sha = _parse_expected_sha256(sha_bytes)
     actual_sha = hashlib.sha256(index_bytes).hexdigest()
     if actual_sha != expected_sha:
         raise ImportErrorDetail("checksum_mismatch", "Downloaded index SHA-256 mismatch.")

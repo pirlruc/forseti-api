@@ -214,26 +214,24 @@ def _handle_bad_credentials(
     db: Session,
     deps: LoginDeps,
     *,
-    user: User | None,
+    has_user: bool,
     username: str,
     ip: str,
-    now: datetime,
 ) -> str:
     """Record a failed login attempt and apply lockout policy.
 
     Args:
         db: Active database session.
         deps: Login dependencies.
-        user: Matched user or None.
+        has_user: Whether the submitted username matched an account.
         username: Submitted username.
         ip: Client IP address.
-        now: Current UTC timestamp.
 
     Returns:
         Error code (`locked` or `invalid_credentials`).
     """
-    _record_attempt(db, username=username, ip=ip, succeeded=False, attempted_at=now)
-    if user is not None and deps.throttle.record_failure(user.username) is not None:
+    _record_attempt(db, username=username, ip=ip, succeeded=False, attempted_at=deps.now())
+    if has_user and deps.throttle.record_failure(username) is not None:
         return "locked"
     return "invalid_credentials"
 
@@ -266,7 +264,9 @@ def attempt_login(
         return "rate_limited"
     stored = None if user is None else user.password_hash
     if user is None or not password_matches(stored, password):
-        return _handle_bad_credentials(db, deps, user=user, username=username, ip=ip, now=now)
+        return _handle_bad_credentials(
+            db, deps, has_user=user is not None, username=username, ip=ip
+        )
     if user.disabled_at is not None:
         _record_attempt(db, username=username, ip=ip, succeeded=False, attempted_at=now)
         return "disabled"
