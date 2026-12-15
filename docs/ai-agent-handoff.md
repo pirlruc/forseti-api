@@ -3,7 +3,7 @@
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
 **Last updated:** 2026-12-15
-**Last agent focus:** Pinned `web.lock` to `forseti-web` `v0.1.0` (`forseti-web-dist.tar.gz`) in `Dockerfile` (`web-assets-fetch`) and verified full local CI parity on `feature-api-v0-1-0`.
+**Last agent focus:** Merged PR #5 (`0a133ce`) and fixed `release.yml` `verify_command` for `FROM scratch` multi-arch verification (`v0.1.1`).
 
 ---
 

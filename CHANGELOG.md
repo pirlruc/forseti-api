@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-15
+
+### Fixed
+
+- Pass `verify_command: "/app/.venv/bin/python --version"` to `container-publish.yml` so multi-arch `DOCKER-TEST-002` verification succeeds on the `FROM scratch` runtime image without `/bin/true`.
+
 ### Added
 
 - FastAPI service (`forseti`) with PostgreSQL 18 schema, `pg_trgm`, generated weighted `tsvector` full-text search, and `current_deviations` SQL view (`FRS-API-001`).

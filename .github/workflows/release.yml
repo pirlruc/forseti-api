@@ -48,6 +48,7 @@ jobs:
       sign: true
       tag_latest: true
       verify_platforms: true
+      verify_command: "/app/.venv/bin/python --version"
       structure_test_config: container-structure-test.yaml
       image_title: forseti
       image_description: Forseti engineering guardrails browser and OIDC deviation tracker

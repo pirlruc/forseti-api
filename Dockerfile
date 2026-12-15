@@ -19,7 +19,7 @@ RUN mkdir -p /rootfs/etc/apk /rootfs/tmp /rootfs/app \
     && cp -a /etc/apk/repositories /etc/apk/keys /rootfs/etc/apk/ \
     && apk add --root=/rootfs --initdb --no-cache \
         alpine-baselayout-data=3.8.0-r0 \
-        alpine-release=3.25.0-r0 \
+        alpine-release=3.25.1-r0 \
         ca-certificates-bundle=20261020-r0 \
         gdbm=1.26-r0 \
         libbz2=1.0.8-r6 \
