@@ -4,15 +4,19 @@ services:
   db:
     image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
     restart: unless-stopped
+    user: "70:70"
     mem_limit: 512m
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-forseti}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-forseti-local-smoke-only}
+      POSTGRES_HOST_AUTH_METHOD: ${POSTGRES_HOST_AUTH_METHOD:-trust}
       POSTGRES_DB: ${POSTGRES_DB:-forseti}
-    volumes:
-      - forseti-db:/var/lib/postgresql
+    tmpfs:
+      - /var/lib/postgresql:uid=70,gid=70
+      - /var/run/postgresql:uid=70,gid=70
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-forseti} -d $${POSTGRES_DB:-forseti}"]
       interval: 5s
@@ -37,7 +41,7 @@ services:
         condition: service_healthy
     environment:
       FORSETI_ENV: ${FORSETI_ENV:-production}
-      FORSETI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-forseti}:${POSTGRES_PASSWORD:-forseti-local-smoke-only}@db:5432/${POSTGRES_DB:-forseti}
+      FORSETI_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-forseti}@db:5432/${POSTGRES_DB:-forseti}
       FORSETI_OIDC_AUDIENCE: ${FORSETI_OIDC_AUDIENCE:-https://forseti-ingest.example.invalid}
       FORSETI_ALLOWED_OWNERS: ${FORSETI_ALLOWED_OWNERS:-pirlruc}
       FORSETI_PUBLIC_PATHS: ${FORSETI_PUBLIC_PATHS:-POST:/api/v1/reports,GET:/api/v1/healthz}
@@ -45,7 +49,7 @@ services:
       FORSETI_COOKIE_SECURE: ${FORSETI_COOKIE_SECURE:-true}
       FORSETI_TRUSTED_PROXY: ${FORSETI_TRUSTED_PROXY:-false}
       FORSETI_GUARDRAILS_REPO: ${FORSETI_GUARDRAILS_REPO:-pirlruc/guardrails}
-      FORSETI_GUARDRAILS_TOKEN: ${FORSETI_GUARDRAILS_TOKEN:-}
+      FORSETI_GUARDRAILS_TOKEN:
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -68,7 +72,7 @@ services:
       - no-new-privileges:true
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
-      TUNNEL_TOKEN: ${CLOUDFLARED_TUNNEL_TOKEN:-}
+      TUNNEL_TOKEN:
     depends_on:
       api:
         condition: service_healthy
@@ -77,6 +81,3 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-
-volumes:
-  forseti-db:

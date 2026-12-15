@@ -5,7 +5,6 @@
 
 milestones:
   - name: Phase 1 — Foundation
-    description: Initial Forseti API, Postgres 18 schema, OIDC ingest, and signed runtime container
     epics:
       - id: FRS-API-001
         status: done
@@ -121,6 +120,3 @@ milestones:
               - CI-008
               - CI-034
               - SC-SIGN-001
-  - name: Continuous improvement
-    description: Ongoing maintenance and process improvements
-    epics: []

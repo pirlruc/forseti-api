@@ -45,11 +45,28 @@ RUN mkdir -p /rootfs/etc/apk /rootfs/tmp /rootfs/app \
     && cp -a /usr/local /rootfs/usr/local \
     && find /rootfs -xdev \( -perm -4000 -o -perm -2000 \) -type f -exec chmod a-s {} +
 
-# Default placeholder web-assets stage; override locally via
-# `--build-context web-assets=../forseti-web/dist`, or populated from pinned
-# forseti-web release tarball once web.lock pins v0.1.0.
+# Fetch and SHA-256-verify the pinned forseti-web SPA tarball from web.lock.
+# Override locally via `--build-context web-assets=../forseti-web/dist`.
+FROM python:3.13-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5 AS web-assets-fetch
+WORKDIR /fetch
+COPY web.lock ./
+RUN python3 -c 'import hashlib, io, json, pathlib, re, tarfile, urllib.request; \
+    lock = json.loads(pathlib.Path("web.lock").read_text(encoding="utf-8")); \
+    repo, tag, asset, expected = lock["repo"], lock["tag"], lock["asset"], lock["sha256"]; \
+    assert re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo); \
+    assert re.fullmatch(r"[A-Za-z0-9_.-]+", tag); \
+    assert re.fullmatch(r"[A-Za-z0-9_.-]+", asset); \
+    url = f"https://github.com/{repo}/releases/download/{tag}/{asset}"; \
+    data = urllib.request.urlopen(url, timeout=60).read(); \
+    actual = hashlib.sha256(data).hexdigest(); \
+    assert actual == expected, f"sha256 mismatch: {actual} != {expected}"; \
+    dest = pathlib.Path("/web-assets").resolve(); \
+    dest.mkdir(parents=True, exist_ok=True); \
+    tf = tarfile.open(fileobj=io.BytesIO(data), mode="r:gz"); \
+    [tf.extract(m, dest, filter="data") for m in tf.getmembers()]'
+
 FROM scratch AS web-assets
-COPY web-placeholder/ /
+COPY --from=web-assets-fetch /web-assets/ /
 
 FROM scratch
 

@@ -1,5 +1,6 @@
 {
-  "version": "0.0.0-bootstrap",
-  "url": "",
-  "sha256": ""
+  "repo": "pirlruc/forseti-web",
+  "tag": "v0.1.0",
+  "asset": "forseti-web-dist.tar.gz",
+  "sha256": "c6b0169d4db87a7d6f4159992d787369a0e14c09043e0f96a1b21f0efb7e5621"
 }

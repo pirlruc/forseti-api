@@ -1,0 +1,18 @@
+# Authored docs. Generated agent files, virtualenvs, and pinned submodules are excluded.
+config:
+  MD013: false
+  MD024:
+    siblings_only: true
+  MD033: false
+  MD041: false
+  MD060: false
+ignores:
+  - ".venv/**"
+  - "docs/guardrails/**"
+  - ".github/scaffold/**"
+  - ".agents/**"
+  - ".claude/**"
+  - ".cursor/**"
+  - "AGENTS.md"
+  - "CLAUDE.md"
+  - "SKILLS.md"

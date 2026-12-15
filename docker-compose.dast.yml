@@ -3,13 +3,19 @@ services:
   db:
     image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
     restart: "no"
+    user: "70:70"
     mem_limit: 512m
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     environment:
       POSTGRES_USER: forseti
-      POSTGRES_PASSWORD: forseti-dast-password
+      POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_DB: forseti
+    tmpfs:
+      - /var/lib/postgresql:uid=70,gid=70
+      - /var/run/postgresql:uid=70,gid=70
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U forseti -d forseti"]
       interval: 2s
@@ -34,9 +40,9 @@ services:
         condition: service_healthy
     environment:
       FORSETI_ENV: production
-      FORSETI_DATABASE_URL: postgresql+psycopg://forseti:forseti-dast-password@db:5432/forseti
+      FORSETI_DATABASE_URL: postgresql+psycopg://forseti@db:5432/forseti
       FORSETI_OIDC_AUDIENCE: https://forseti-dast.example.invalid
-      FORSETI_SESSION_SECRET: dast-ephemeral-session-secret-32-bytes-minimum
+      FORSETI_SESSION_SECRET: ${FORSETI_SESSION_SECRET:-dast-ephemeral-session-secret-32-bytes-minimum}
       FORSETI_COOKIE_SECURE: "true"
       FORSETI_TRUSTED_PROXY: "false"
     ports:

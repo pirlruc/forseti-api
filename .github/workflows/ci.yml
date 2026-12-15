@@ -66,6 +66,8 @@ jobs:
   container-iac:
     permissions:
       contents: read
+      actions: read
+      security-events: write
     uses: pirlruc/containerdevops/.github/workflows/container-iac.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
     with:
       compose_files: compose.yaml docker-compose.test.yml docker-compose.dast.yml
@@ -75,7 +77,7 @@ jobs:
   container-build:
     permissions:
       contents: read
-      packages: read
+      packages: write
     uses: pirlruc/containerdevops/.github/workflows/container-build.yml@d68ecd9aee85456463a8295e48d410ea66001779 # 6.15.0
     with:
       dockerfile: Dockerfile
@@ -144,6 +146,7 @@ jobs:
   supply-chain:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
+      actions: read
       contents: read
       packages: read
       security-events: write

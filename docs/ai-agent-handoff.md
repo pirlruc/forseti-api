@@ -2,8 +2,8 @@
 
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
-**Last updated:** 2026-12-08
-**Last agent focus:** Implemented `FRS-API-001` (`forseti-api` `v0.1.0`: FastAPI service, Postgres 18 schema, OIDC ingest, container image, and CI/release workflows) on `feature-api-v0-1-0`.
+**Last updated:** 2026-12-15
+**Last agent focus:** Pinned `web.lock` to `forseti-web` `v0.1.0` (`forseti-web-dist.tar.gz`) in `Dockerfile` (`web-assets-fetch`) and verified full local CI parity on `feature-api-v0-1-0`.
 
 ---
 
@@ -26,7 +26,7 @@ Public Python 3.13 / FastAPI / PostgreSQL 18 service (`pirlruc/forseti-api`) and
 | Item | Status |
 |------|--------|
 | Initial scaffold seed (`main`, `--archetype service`) | done |
-| `FRS-API-001` API, Postgres 18 schema, OIDC ingest, container, CI | in-progress (local parity verified on `feature-api-v0-1-0`; awaiting P8.2 `web.lock` pin + release `v0.1.0`) |
+| `FRS-API-001` API, Postgres 18 schema, OIDC ingest, container, CI | done (local verified, `web.lock` pinned to `forseti-web` `v0.1.0`, opening PR for `v0.1.0` release) |
 
 ## Verification
 
