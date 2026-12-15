@@ -338,9 +338,7 @@ def search_guardrails(
     if version is None:
         return GuardrailSearchPage(version_tag=None, total=0, items=[], next_cursor=None)
 
-    query = (filters.q or "").strip()
-    rank_expr = _rank_expression(query)
-    rounded_rank = func.round(cast(rank_expr, Numeric), 8)
+    rounded_rank = func.round(cast(_rank_expression((filters.q or "").strip()), Numeric), 8)
     preds = _search_predicates(version.id, filters)
     total = int(db.scalar(select(func.count(Guardrail.id)).where(*preds)) or 0)
     stmt = select(Guardrail, rounded_rank.label("rank")).where(*preds)
@@ -355,10 +353,9 @@ def search_guardrails(
     rows = db.execute(
         stmt.order_by(rounded_rank.desc(), Guardrail.gid.asc()).limit(limit + 1)
     ).all()
-    has_more = len(rows) > limit
     items = [_to_guardrail_item(row[0], version.tag, float(row[1])) for row in rows[:limit]]
     next_cursor = (
-        encode_search_cursor(items[-1].rank, items[-1].gid) if has_more and items else None
+        encode_search_cursor(items[-1].rank, items[-1].gid) if len(rows) > limit and items else None
     )
     return GuardrailSearchPage(
         version_tag=version.tag,

@@ -226,12 +226,14 @@ def import_index_bytes(
     ts = now or utc_now()
     tag = str(payload["guardrails_version"])
     commit_sha = str(payload["commit"])
-    conflict = db.scalar(
-        select(GuardrailVersion).where(
-            or_(GuardrailVersion.tag == tag, GuardrailVersion.commit_sha == commit_sha)
+    if (
+        db.scalar(
+            select(GuardrailVersion.id).where(
+                or_(GuardrailVersion.tag == tag, GuardrailVersion.commit_sha == commit_sha)
+            )
         )
-    )
-    if conflict is not None:
+        is not None
+    ):
         raise ImportErrorDetail(
             "version_conflict",
             f"Version {tag!r} or commit {commit_sha!r} already imported.",

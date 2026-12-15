@@ -50,7 +50,7 @@ services:
       FORSETI_COOKIE_SECURE: ${FORSETI_COOKIE_SECURE:-true}
       FORSETI_TRUSTED_PROXY: ${FORSETI_TRUSTED_PROXY:-false}
       FORSETI_GUARDRAILS_REPO: ${FORSETI_GUARDRAILS_REPO:-pirlruc/guardrails}
-      FORSETI_GUARDRAILS_TOKEN: ${FORSETI_GUARDRAILS_TOKEN:-}
+      FORSETI_GUARDRAILS_TOKEN:
     ports:
       - "127.0.0.1:8000:8000"
     healthcheck:
@@ -73,7 +73,7 @@ services:
       - no-new-privileges:true
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
-      TUNNEL_TOKEN: ${CLOUDFLARED_TUNNEL_TOKEN:-}
+      TUNNEL_TOKEN:
     depends_on:
       api:
         condition: service_healthy

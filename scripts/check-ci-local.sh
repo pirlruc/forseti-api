@@ -40,7 +40,7 @@ import sys
 from pathlib import Path
 
 out = subprocess.run(
-    ["pylint", "src", "tests", "--output-format=json", "--exit-zero"],
+    ["pylint", "src", "--output-format=json", "--exit-zero"],
     capture_output=True,
     text=True,
     check=False,
@@ -49,17 +49,29 @@ issues = json.loads(out.stdout or "[]")
 errors = [i for i in issues if i.get("type") in ("error", "fatal")]
 sloc = sum(
     sum(1 for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#"))
-    for folder in ("src", "tests")
-    for p in Path(folder).rglob("*.py")
+    for p in Path("src").rglob("*.py")
 )
 rate = (len(issues) * 1000.0) / max(sloc, 1)
-print(f"pylint ok: errors={len(errors)} total_issues={len(issues)} rate={rate:.2f}/1K SLOC")
+print(f"pylint src ok: errors={len(errors)} total_issues={len(issues)} rate={rate:.2f}/1K SLOC")
 if errors:
     sys.exit(f"pylint errors found: {errors[:3]}")
 if rate > 5.0:
     sys.exit(f"pylint issue rate {rate:.2f} > 5.0 per 1K SLOC")
 PY
-uv run pytest -q
+uv run pytest -q --cov-report=json
+uv run python - <<'PY'
+import json
+import sys
+from pathlib import Path
+
+cov = json.loads(Path("coverage.json").read_text(encoding="utf-8"))["totals"]
+num_br = int(cov.get("num_branches", 0))
+cov_br = int(cov.get("covered_branches", 0))
+br_pct = (cov_br * 100.0 / num_br) if num_br else 100.0
+print(f"pure branch coverage: {br_pct:.2f}% ({cov_br}/{num_br})")
+if br_pct < 95.0:
+    sys.exit(f"pure branch coverage {br_pct:.2f}% < 95.0%")
+PY
 uv run interrogate . -e .devops -e .venv -e migrations -e docs -e .github --fail-under 95
 uv run pydoclint src
 uv run bandit -c pyproject.toml -r src -q

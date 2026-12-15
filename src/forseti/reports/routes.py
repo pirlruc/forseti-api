@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated
 
 import anyio
 from fastapi import APIRouter, Query, Request, Response
@@ -48,15 +47,9 @@ from forseti.settings import Settings
 _LOGGER = logging.getLogger("forseti.ingest")
 
 
-class DeviationQueryParams(BaseModel):
+class DeviationQueryParams(DeviationFilter):
     """Query parameters for GET /api/v1/deviations."""
 
-    gid: str | None = None
-    repo: str | None = None
-    finding: str | None = None
-    review_before: date | None = None
-    review_after: date | None = None
-    sort: Literal["id_asc", "review_asc", "review_desc"] = "id_asc"
     cursor: str | None = None
     limit: int = Field(default=50, ge=1, le=200)
 

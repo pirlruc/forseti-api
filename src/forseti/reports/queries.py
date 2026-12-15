@@ -6,11 +6,10 @@ import base64
 import json
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, func, literal, select
 from sqlalchemy.orm import Session
 
@@ -431,9 +430,10 @@ def get_report_diff(
     )
 
 
-@dataclass(frozen=True)
-class DeviationFilter:
+class DeviationFilter(BaseModel):
     """Filter parameters for querying current deviations."""
+
+    model_config = ConfigDict(frozen=True)
 
     gid: str | None = None
     repo: str | None = None
