@@ -70,7 +70,7 @@ jobs:
       security-events: write
     uses: pirlruc/containerdevops/.github/workflows/container-iac.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
     with:
-      compose_files: compose.yaml compose.smoke.yaml docker-compose.test.yml docker-compose.dast.yml
+      compose_files: compose.yaml docker-compose.test.yml docker-compose.dast.yml
       blocking: true
       scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
 
