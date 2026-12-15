@@ -2,9 +2,8 @@
 name: release
 
 on:
-  push:
-    tags:
-      - "v[0-9]*.[0-9]*.[0-9]*"
+  release:
+    types: [published]
 
 # CI-002
 concurrency:
@@ -72,7 +71,7 @@ jobs:
       attestations: write
     uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
     with:
-      tag: ${{ github.ref_name }}
+      tag: ${{ github.event.release.tag_name }}
       release_artifact: release-assets
       release_files: |
         openapi.json
@@ -87,6 +86,4 @@ jobs:
       packages: read
     uses: pirlruc/commondevops/.github/workflows/common-release-digests.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
     with:
-      tag: ${{ github.ref_name }}
       images: ghcr.io/pirlruc/forseti
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
