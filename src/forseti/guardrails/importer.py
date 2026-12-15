@@ -29,19 +29,6 @@ class ImportErrorDetail(RuntimeError):
         self.detail = detail
 
 
-@dataclass(frozen=True)
-class ImportResult:
-    """Outcome of importing a guardrails catalog index."""
-
-    version_id: int
-    tag: str
-    commit_sha: str
-    index_sha256: str
-    created: bool
-    guardrail_count: int
-    resolved_reports: int
-
-
 def semver_sort_key(tag: str) -> tuple[int, int, int, int, str]:
     """Build a deterministic ordering key for semantic version tags.
 
@@ -58,6 +45,19 @@ def semver_sort_key(tag: str) -> tuple[int, int, int, int, str]:
     prerelease = match.group(4)
     is_final = 1 if prerelease is None else 0
     return (major, minor, patch, is_final, prerelease or "")
+
+
+@dataclass(frozen=True)
+class ImportResult:
+    """Outcome of importing a guardrails catalog index."""
+
+    version_id: int
+    tag: str
+    commit_sha: str
+    index_sha256: str
+    created: bool
+    guardrail_count: int
+    resolved_reports: int
 
 
 def _refresh_latest_flag(db: Session) -> None:

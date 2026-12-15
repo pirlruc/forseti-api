@@ -128,9 +128,7 @@ class _ReportsController:
             return coded("schema_invalid", detail=errors[0])
         now = utc_now()
         with self._sessions() as db:
-            outcome = ingest_report(
-                db, claims=claims, payload=body, raw_body=raw_body, now=now, today=now.date()
-            )
+            outcome = ingest_report(db, claims=claims, payload=body, raw_body=raw_body, now=now)
         log_event(
             _LOGGER,
             "report_ingested",

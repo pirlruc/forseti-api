@@ -271,7 +271,6 @@ def ingest_report(
     payload: dict[str, object],
     raw_body: bytes,
     now: datetime,
-    today: date,
 ) -> IngestOutcome:
     """Persist an OIDC-authenticated tag report inside a single DB transaction.
 
@@ -281,7 +280,6 @@ def ingest_report(
         payload: Schema-validated JSON payload dictionary.
         raw_body: Raw request body bytes for idempotency hashing.
         now: Current UTC timestamp.
-        today: Current UTC date for review findings.
 
     Returns:
         IngestOutcome with status 200, 201, or 202.
@@ -311,7 +309,7 @@ def ingest_report(
                     payload=payload,
                     payload_sha256=payload_sha256,
                     now=now,
-                    today=today,
+                    today=now.date(),
                 ),
             )
         db.commit()

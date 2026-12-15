@@ -26,6 +26,36 @@ from forseti.settings import Settings
 from forseti.static import mount_spa
 
 
+def _make_jwks_cache(
+    cfg: Settings,
+    monotonic_fn: Callable[[], float],
+    jwks_transport: httpx.BaseTransport | None,
+    jwks_refresh_cooldown: float | None,
+) -> JwksCache:
+    """Construct the JwksCache with environment-appropriate refresh cooldown.
+
+    Args:
+        cfg: Runtime settings.
+        monotonic_fn: Injectable monotonic clock.
+        jwks_transport: Optional httpx transport override.
+        jwks_refresh_cooldown: Optional cooldown override in seconds.
+
+    Returns:
+        Configured JwksCache instance.
+    """
+    cooldown = (
+        jwks_refresh_cooldown
+        if jwks_refresh_cooldown is not None
+        else (0.0 if cfg.env == "test" else 60.0)
+    )
+    return JwksCache(
+        cfg.oidc_jwks_url,
+        refresh_cooldown_seconds=cooldown,
+        monotonic=monotonic_fn,
+        transport=jwks_transport,
+    )
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -56,18 +86,7 @@ def create_app(
 
     db_engine = engine if engine is not None else create_db_engine(cfg.database_url)
     session_factory = make_session_factory(db_engine)
-
-    cooldown = (
-        jwks_refresh_cooldown
-        if jwks_refresh_cooldown is not None
-        else (0.0 if cfg.env == "test" else 60.0)
-    )
-    jwks_cache = JwksCache(
-        cfg.oidc_jwks_url,
-        refresh_cooldown_seconds=cooldown,
-        monotonic=monotonic_fn,
-        transport=jwks_transport,
-    )
+    jwks_cache = _make_jwks_cache(cfg, monotonic_fn, jwks_transport, jwks_refresh_cooldown)
     ip_limiter = SlidingWindowLimiter(
         limit=cfg.ip_rate_limit_per_min,
         window_seconds=60.0,

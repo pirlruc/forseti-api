@@ -82,7 +82,6 @@ def test_ingest_details_and_malformed_deviations(clean_db: Engine) -> None:
             payload=payload,
             raw_body=json.dumps(payload).encode("utf-8"),
             now=now,
-            today=now.date(),
         )
         assert out.http_status == 202
         assert get_report_diff(db, target_id=9999, against_id=1) is None
