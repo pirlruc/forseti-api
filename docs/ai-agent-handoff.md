@@ -2,8 +2,8 @@
 
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
-**Last updated:** 2026-12-15
-**Last agent focus:** Pinned `web.lock` to `forseti-web` `v0.2.0` (`a5c45f19d5e5ac8f8a42ed16ef7f6044524a43949dc51f4e85b5f00b5fa452e0`) for `v0.2.5`.
+**Last updated:** 2026-12-16
+**Last agent focus:** Pinned `web.lock` to `forseti-web` `v0.2.1` (`ff6a12c2b13779488723eb7000fcf0b0c59781164c9102ac72487db82ee6488a`) for `v0.2.6`.
 
 ---
 
@@ -29,6 +29,7 @@ Public Python 3.13 / FastAPI / PostgreSQL 18 service (`pirlruc/forseti-api`) and
 | `FRS-API-001` API, Postgres 18 schema, OIDC ingest, container, CI | done (`v0.1.2` @ `e2a82e3`) |
 | `FRS-API-002` Wave 2 hardening, migration `0002`, UX enablers, SBOM | done (`v0.2.4`) |
 | `web.lock` -> `forseti-web` `v0.2.0` | done (`v0.2.5`) |
+| `web.lock` -> `forseti-web` `v0.2.1` | done (`v0.2.6`) |
 
 ## Verification
 
@@ -46,6 +47,6 @@ bash scripts/check-ci-local.sh
 
 ## Suggested next work
 
-- Bump `web.lock` to `forseti-web v0.2.0` after `forseti-web` releases.
+- Track Phase 7/8 follow-up issues filed in `ops/*`, `guardrails`, `github-scaffold`, and `methodologies`.
 
 *Last updated: 2026-12-15 — Wave 2 hardening and OpenAPI enablers (`FRS-API-002`).*
