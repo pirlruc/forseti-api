@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-16
+
+### Changed
+
+- Pin `web.lock` to `pirlruc/forseti-web` `v0.2.1` (`forseti-web-dist.tar.gz` SHA-256 `ff6a12c2b13779488723eb7000fcf0b0c59781164c9102ac72487db82ee6488a`).
+
 ## [0.2.5] - 2026-12-15
 
 ### Changed

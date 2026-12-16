@@ -1,6 +1,6 @@
 {
   "repo": "pirlruc/forseti-web",
-  "tag": "v0.2.0",
+  "tag": "v0.2.1",
   "asset": "forseti-web-dist.tar.gz",
-  "sha256": "a5c45f19d5e5ac8f8a42ed16ef7f6044524a43949dc51f4e85b5f00b5fa452e0"
+  "sha256": "ff6a12c2b13779488723eb7000fcf0b0c59781164c9102ac72487db82ee6488a"
 }
