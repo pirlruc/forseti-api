@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-16
+
+### Added
+
+- Add opt-in `RUN_ZAP=1` OWASP ZAP baseline scan against `docker-compose.dast.yml` in `scripts/check-ci-local.sh`.
+- Append container image index and multi-arch platform digests directly in `release.yml` (`append-digests` job) so `REL-PUB-005` digest tables are published automatically on tag releases.
+
+### Fixed
+
+- Pass explicit `:${{ github.event.release.tag_name }}` tag to `common-release-digests.yml` in `.github/workflows/release-digests.yml`.
+
 ## [0.2.6] - 2026-12-16
 
 ### Changed

@@ -20,4 +20,4 @@ jobs:
       packages: read
     uses: pirlruc/commondevops/.github/workflows/common-release-digests.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
     with:
-      images: ghcr.io/pirlruc/forseti
+      images: ghcr.io/pirlruc/forseti:${{ github.event.release.tag_name }}

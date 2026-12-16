@@ -87,3 +87,46 @@ jobs:
         report-v1.schema.json
         forseti-sbom.cdx.json
       sign: true
+
+  append-digests:
+    needs: [publish-image, release-sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5 # CI-003
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - name: Append container image digest table (REL-PUB-005)
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${GH_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
+          ref="ghcr.io/pirlruc/forseti:${TAG#v}"
+          index_digest="$(docker buildx imagetools inspect --format '{{json .Manifest.Digest}}' "${ref}" | tr -d '"')"
+          if [[ -z "${index_digest}" ]]; then
+            echo "::error::missing index digest for ${ref}"
+            exit 1
+          fi
+          platforms="$(docker buildx imagetools inspect --format '{{range .Manifest.Manifests}}{{.Platform.OS}}/{{.Platform.Architecture}} {{.Digest}}{{println}}{{end}}' "${ref}")"
+          if [[ -z "${platforms}" ]]; then
+            echo "::error::no platform manifests for ${ref}"
+            exit 1
+          fi
+          rows="$(awk -v ref="${ref}" -v index_digest="${index_digest}" \
+            'NF { printf "| `%s` | `%s` | %s `%s` |\n", ref, index_digest, $1, $2 }' <<< "${platforms}")"
+          {
+            printf '## Image digests: ghcr.io/pirlruc/forseti\n\n'
+            printf '%s\n' "| Image | Index | Platform |" "| --- | --- | --- |"
+            printf '%s\n' "${rows}"
+          } > release-digests.md
+          gh release view "${TAG}" --repo "${REPO}" --json body -q .body > existing.md
+          {
+            cat existing.md
+            printf '\n\n'
+            cat release-digests.md
+          } > updated.md
+          gh release edit "${TAG}" --repo "${REPO}" --notes-file updated.md
