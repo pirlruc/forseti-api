@@ -145,6 +145,7 @@ uv run python scripts/validate-yaml.py \
 	container-structure-test.yaml docs/issues.yml docs/guardrail-deviations.yml \
 	docs/issues-sync-targets.yml .github/dependabot.yml \
 	.github/workflows/ci.yml .github/workflows/release.yml \
+	.github/workflows/release-digests.yml \
 	.github/workflows/scorecard.yml .github/workflows/token-audit.yml
 uv run python scripts/check_suppressions.py --base origin/main
 sh scripts/check-submodule-pins.sh
@@ -160,4 +161,17 @@ docker build -t forseti:local .
 docker compose -f compose.yaml -f compose.smoke.yaml -p forseti-smoke up -d --wait
 docker compose -f compose.yaml -f compose.smoke.yaml -p forseti-smoke down -v
 bash scripts/check-ci-docker.sh
+if [ "${RUN_ZAP:-0}" = "1" ]; then
+	dast_down() {
+		docker compose -f docker-compose.dast.yml -p forseti-dast down -v >/dev/null 2>&1 || true
+	}
+	trap dast_down EXIT
+	docker compose -f docker-compose.dast.yml -p forseti-dast up -d --build --wait
+	docker run --rm --network host \
+		-v "${ROOT}/.zap:/zap/wrk:ro" \
+		ghcr.io/zaproxy/zaproxy:stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c \
+		zap-baseline.py -t http://127.0.0.1:8000 -c rules.tsv -I
+	dast_down
+	trap - EXIT
+fi
 echo "forseti-api local CI ok"

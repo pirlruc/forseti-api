@@ -3,7 +3,7 @@
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
 **Last updated:** 2026-12-16
-**Last agent focus:** Pinned `web.lock` to `forseti-web` `v0.2.1` (`ff6a12c2b13779488723eb7000fcf0b0c59781164c9102ac72487db82ee6488a`) for `v0.2.6`.
+**Last agent focus:** Added `RUN_ZAP=1` local DAST parity in `scripts/check-ci-local.sh` and `append-digests` in `release.yml` (`REL-PUB-005`) for `v0.2.7`.
 
 ---
 
@@ -30,6 +30,7 @@ Public Python 3.13 / FastAPI / PostgreSQL 18 service (`pirlruc/forseti-api`) and
 | `FRS-API-002` Wave 2 hardening, migration `0002`, UX enablers, SBOM | done (`v0.2.4`) |
 | `web.lock` -> `forseti-web` `v0.2.0` | done (`v0.2.5`) |
 | `web.lock` -> `forseti-web` `v0.2.1` | done (`v0.2.6`) |
+| Local `RUN_ZAP=1` DAST parity + `release.yml` `append-digests` (`REL-PUB-005`) | done (`v0.2.7`) |
 
 ## Verification
 

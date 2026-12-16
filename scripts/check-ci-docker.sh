@@ -15,7 +15,7 @@ docker run --rm -v "${ROOT}:/work" -w /work "${CI_LINT_IMAGE}" sh -eu -c '
   actionlint
   shellcheck scripts/*.sh
   hadolint --failure-threshold warning Dockerfile
-  zizmor --offline .github/workflows/ci.yml .github/workflows/release.yml
+  zizmor --offline .github/workflows/ci.yml .github/workflows/release.yml .github/workflows/release-digests.yml
   gitleaks dir --no-banner --redact --verbose .
 '
 
