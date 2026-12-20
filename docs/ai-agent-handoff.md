@@ -2,8 +2,8 @@
 
 Living snapshot for the next agent. The authored backlog is [`docs/issues.yml`](issues.yml). Do not copy it here.
 
-**Last updated:** 2026-12-16
-**Last agent focus:** Added `RUN_ZAP=1` local DAST parity in `scripts/check-ci-local.sh` and `append-digests` in `release.yml` (`REL-PUB-005`) for `v0.2.7`.
+**Last updated: 2026-12-20 — `FRS-API-003`.*
+**Last agent focus:** `FRS-API-003` security, data correctness, and error handling (`v0.3.0`).
 
 ---
 
@@ -17,9 +17,9 @@ Public Python 3.13 / FastAPI / PostgreSQL 18 service (`pirlruc/forseti-api`) and
 
 - `docs/guardrails`: annotated tag `1.21.0` (`8dc0fe022d8a87232ed30ecd394295bd99d2864b`)
 - `.github/scaffold`: annotated tag `1.20.0` (`34a6801ce1fb5a65c2ee8b1ed45fb0bdb61a89a8`)
-- `pydevops`: `3.11.1` (`efef9824f9c61698334a5926b79017babaf1add7`)
-- `commondevops`: `v6.19.0` (`1a22d46de18ac1d0d427c708d455329da387fada`)
-- `containerdevops`: `6.16.1` (`dd23f7c382691b2481641cd45c38bb0ef5ad3211`)
+- `pydevops`: `3.11.4` (`7fa606a1fea58cd82dd221a0befe37925bac22a5`)
+- `commondevops`: `v6.20.1` (`b42163fe5b4b922f545fb1811d0397ac1d70af08`)
+- `containerdevops`: `6.17.1` (`0932e93c135aff3a2fc90c358cd45a8cdbc13f4a`)
 
 ## Delivery status
 
@@ -31,6 +31,7 @@ Public Python 3.13 / FastAPI / PostgreSQL 18 service (`pirlruc/forseti-api`) and
 | `web.lock` -> `forseti-web` `v0.2.0` | done (`v0.2.5`) |
 | `web.lock` -> `forseti-web` `v0.2.1` | done (`v0.2.6`) |
 | Local `RUN_ZAP=1` DAST parity + `release.yml` `append-digests` (`REL-PUB-005`) | done (`v0.2.7`) |
+| `FRS-API-003` Data correctness, security, and error handling | done (`v0.3.0`) |
 
 ## Verification
 
@@ -38,16 +39,23 @@ Public Python 3.13 / FastAPI / PostgreSQL 18 service (`pirlruc/forseti-api`) and
 bash scripts/check-ci-local.sh
 ```
 
+If port 54330 or 8000 is taken, set `FORSETI_TEST_DB_PORT` or `FORSETI_HOST_PORT`.
+
+Release by pushing an annotated tag only. `common-release-sign.yml` creates the GitHub Release, and an existing release makes it fail. Bump `version` in `pyproject.toml` first: the tag must match.
+
 ## Known pitfalls
 
-- `pydevops` `3.11.1` runs `mypy . --strict --any-exprs-report` (`< 1.0 Any / 1K SLOC`), `radon` (`CC <= 8`, `MI >= 40`), and `interrogate` (`>= 95%`) across both `src/` and `tests/`. Keep test modules modular and use `forseti.jsonutil.loads_object` instead of `json.loads`.
+- The OpenAPI gate treats a new `security` entry or a retyped 422 `detail` as breaking. Route requirements are in `x-required-security-schemes`, and `detail` stays a list for validation errors.
+- Ingest takes a shared advisory lock and import an exclusive one (`catalog_lock.py`). Any new code that changes the catalog must take the exclusive lock.
+- SQLAlchemy `text()` scalars are typed `Any` and count against the mypy density gate. Use `select()` in tests.
+- `pydevops` runs `mypy . --strict --any-exprs-report` (`< 1.0 Any / 1K SLOC`), `radon` (`CC <= 8`, `MI >= 40`), and `interrogate` (`>= 95%`) across both `src/` and `tests/`. Keep test modules modular and use `forseti.jsonutil.loads_object` instead of `json.loads`.
 - `.syft.yaml` excludes `.devops` and `.venv` so `syft`/`pip-audit` evaluate only the application dependency lock.
 - Before `forseti-web` `v0.1.0` releases in P8.1, local Docker builds can inject built SPA assets via `docker build --build-context web-assets=../forseti-web/dist .`.
-- `containerdevops` `6.16.1` fixes `verify-multiarch.sh` by passing `--platform` explicitly to `container-structure-test`, so `release.yml` runs full multi-arch CST.
+- `verify-multiarch.sh` passes `--platform` to `container-structure-test`, so `release.yml` runs full multi-arch CST.
 - Production `compose.yaml` requires `POSTGRES_PASSWORD` and `FORSETI_SESSION_SECRET` in `.env`; CI and local smoke tests overlay `compose.smoke.yaml`.
 
 ## Suggested next work
 
-- Track Phase 7/8 follow-up issues filed in `ops/*`, `guardrails`, `github-scaffold`, and `methodologies`.
+- Bundle the next `forseti-web` release through `web.lock`.
 
-*Last updated: 2026-12-15 — Wave 2 hardening and OpenAPI enablers (`FRS-API-002`).*
+*Last updated: 2026-12-20 — `FRS-API-003`.*
