@@ -33,6 +33,27 @@ class Problem(BaseModel):
     detail: str | None = None
 
 
+class FieldError(BaseModel):
+    """Location and reason of one invalid request value, without the value itself."""
+
+    loc: list[int | str]
+    msg: str
+    type: str
+
+
+class ValidationProblem(BaseModel):
+    """Problem body for requests that fail parameter or body validation.
+
+    `detail` keeps the list shape published since 0.1.0.
+    """
+
+    type: str = "about:blank"
+    title: str = "Request parameters or body are invalid."
+    status: int = 422
+    code: str = "invalid_request"
+    detail: list[FieldError]
+
+
 def stamp_security_headers[ResponseT: Response](
     response: ResponseT, *, no_store: bool = False
 ) -> ResponseT:
@@ -87,6 +108,12 @@ _CATALOG: dict[str, tuple[int, str]] = {
         409,
         "Guardrails version tag or commit already imported with different content.",
     ),
+    "invalid_request": (422, "Request parameters or body are invalid."),
+    "method_not_allowed": (405, "Method not allowed."),
+    "bad_request": (400, "Bad request."),
+    "internal_error": (500, "Internal server error."),
+    "jwks_unavailable": (503, "Token signing keys are temporarily unavailable."),
+    "tag_mismatch": (422, "Release asset belongs to a different version."),
     "invalid_cursor": (422, "Pagination cursor is invalid."),
     "invalid_tag": (422, "Tag must be a valid semantic version."),
     "upstream_error": (502, "Failed to fetch release asset from upstream."),

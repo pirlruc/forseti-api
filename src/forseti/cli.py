@@ -16,6 +16,7 @@ from forseti.db import create_db_engine, make_session_factory, run_migrations
 from forseti.guardrails.fetcher import fetch_and_import_release
 from forseti.guardrails.importer import import_index_bytes
 from forseti.models import OidcJti
+from forseti.oidc.verifier import replay_cutoff
 from forseti.settings import Settings
 
 
@@ -45,7 +46,13 @@ def _cmd_serve(settings: Settings) -> int:
     run_migrations(settings.database_url, "head")
     host = os.environ.get("FORSETI_BIND_HOST", "127.0.0.1")
     port = int(os.environ.get("FORSETI_BIND_PORT", "8000"))
-    uvicorn.run("forseti.app:create_runtime_app", factory=True, host=host, port=port)
+    uvicorn.run(
+        "forseti.app:create_runtime_app",
+        factory=True,
+        host=host,
+        port=port,
+        proxy_headers=False,  # client_ip decides which forwarded headers count
+    )
     return 0
 
 
@@ -157,7 +164,7 @@ def _cmd_fetch_guardrails(settings: Settings, args: Sequence[str]) -> int:
 
 
 def _cmd_purge_jti(settings: Settings) -> int:
-    """Delete expired oidc_jti rows from Postgres.
+    """Delete oidc_jti rows whose tokens can no longer verify.
 
     Args:
         settings: Runtime settings.
@@ -168,7 +175,7 @@ def _cmd_purge_jti(settings: Settings) -> int:
     engine = create_db_engine(settings.database_url)
     try:
         with make_session_factory(engine)() as db:
-            cutoff = utc_now()
+            cutoff = replay_cutoff(utc_now())
             result = db.execute(delete(OidcJti).where(OidcJti.exp < cutoff))
             db.commit()
             purged = int(getattr(result, "rowcount", 0) or 0)

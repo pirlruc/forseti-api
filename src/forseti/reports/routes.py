@@ -9,9 +9,11 @@ from typing import Annotated
 import anyio
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import DataError
 from sqlalchemy.orm import Session, sessionmaker
 
-from forseti.auth.gate import authenticate_request, client_ip
+from forseti.auth.client_address import client_ip
+from forseti.auth.gate import authenticate_request
 from forseti.auth.service import utc_now
 from forseti.errors import coded, json_model, json_model_list
 from forseti.guardrails.schemas import validate_report_payload
@@ -20,12 +22,14 @@ from forseti.logging import log_event
 from forseti.oidc.jwks import JwksCache
 from forseti.oidc.rate_limit import SlidingWindowLimiter
 from forseti.oidc.verifier import (
+    OidcClaims,
     OidcError,
     check_claim_consistency,
     extract_bearer_token,
     read_bounded_body,
     verify_oidc_token,
 )
+from forseti.reports.cursor import DeviationCursor, decode_deviation_cursor
 from forseti.reports.diff import ReportDiffResponse
 from forseti.reports.ingest import IngestOutcome, ingest_report
 from forseti.reports.queries import (
@@ -34,7 +38,6 @@ from forseti.reports.queries import (
     ReportDetail,
     ReportListItem,
     RepoSummary,
-    decode_id_cursor,
     get_repo_by_name,
     get_report_detail,
     get_report_diff,
@@ -50,6 +53,9 @@ _LOGGER = logging.getLogger("forseti.ingest")
 class DeviationQueryParams(DeviationFilter):
     """Query parameters for GET /api/v1/deviations."""
 
+    after_id: int | None = Field(
+        default=None, deprecated=True, description="Ignored. Page with `cursor`."
+    )
     cursor: str | None = None
     limit: int = Field(default=50, ge=1, le=200)
 
@@ -101,36 +107,66 @@ class _ReportsController:
         self._ip_limiter = ip_limiter
         self._repo_limiter = repo_limiter
 
-    async def _ingest_from_request(self, request: Request) -> Response:
-        """Verify OIDC token, validate payload, and persist the report.
+    async def _store_report(self, claims: OidcClaims, raw_body: bytes) -> IngestOutcome:
+        """Validate and persist a report whose token was verified.
+
+        Args:
+            claims: Verified OIDC claims.
+            raw_body: Request body bytes.
+
+        Returns:
+            Ingest outcome.
+
+        Raises:
+            OidcError: When the repository is over its limit or the payload is rejected.
+        """
+        allowed, retry_after = self._repo_limiter.check(claims.repository_id)
+        if not allowed:
+            raise OidcError("rate_limited", retry_after=retry_after)
+        body = _parse_json_object(raw_body)
+        check_claim_consistency(body, claims)
+        errors = validate_report_payload(body)
+        if errors:
+            raise OidcError("schema_invalid", errors[0])
+
+        def _persist() -> IngestOutcome:
+            with self._sessions() as db:
+                return ingest_report(
+                    db, claims=claims, payload=body, raw_body=raw_body, now=utc_now()
+                )
+
+        try:
+            return await anyio.to_thread.run_sync(_persist)
+        except DataError as exc:
+            raise OidcError("schema_invalid", "Payload contains unsupported characters.") from exc
+
+    async def _ingest_from_request(self, request: Request, ip: str) -> Response:
+        """Check the rate limit, verify the OIDC token, and store the report.
 
         Args:
             request: Incoming HTTP request with Bearer JWT and JSON body.
+            ip: Resolved client address.
 
         Returns:
-            JSONResponse with status 201, 200, or 202, or RFC 9457 error.
+            JSONResponse with status 201, 200, or 202.
+
+        Raises:
+            OidcError: When the request is rejected at any step.
         """
         started = time.monotonic()
+        allowed, retry_after = self._ip_limiter.check(ip)
+        if not allowed:
+            raise OidcError("rate_limited", retry_after=retry_after)
         raw_body = await read_bounded_body(request)
         token = extract_bearer_token(request.headers.get("authorization"))
         claims = await anyio.to_thread.run_sync(
             verify_oidc_token, token, self._settings, self._jwks
         )
-        repo_ok, repo_wait = self._repo_limiter.check(claims.repository_id)
-        if not repo_ok:
-            return coded("rate_limited", headers={"Retry-After": str(repo_wait)})
-        body = _parse_json_object(raw_body)
-        check_claim_consistency(body, claims)
-        errors = validate_report_payload(body)
-        if errors:
-            return coded("schema_invalid", detail=errors[0])
-        now = utc_now()
-
-        def _persist() -> IngestOutcome:
-            with self._sessions() as db:
-                return ingest_report(db, claims=claims, payload=body, raw_body=raw_body, now=now)
-
-        outcome = await anyio.to_thread.run_sync(_persist)
+        try:
+            outcome = await self._store_report(claims, raw_body)
+        except OidcError as exc:
+            exc.repository = claims.repository
+            raise
         log_event(
             _LOGGER,
             "report_ingested",
@@ -160,20 +196,20 @@ class _ReportsController:
         Returns:
             JSONResponse with status 201, 200, or 202, or RFC 9457 error.
         """
-        allowed, retry_after = self._ip_limiter.check(client_ip(request, self._settings))
-        if not allowed:
-            return coded("rate_limited", headers={"Retry-After": str(retry_after)})
+        ip = client_ip(request, self._settings)
         try:
-            return await self._ingest_from_request(request)
+            return await self._ingest_from_request(request, ip)
         except OidcError as exc:
             log_event(
                 _LOGGER,
                 "report_rejected",
                 code=exc.code,
                 detail=exc.detail,
-                ip=client_ip(request, self._settings),
+                ip=ip,
+                repository=exc.repository,
             )
-            return coded(exc.code, detail=exc.detail)
+            headers = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
+            return coded(exc.code, detail=exc.detail, headers=headers)
 
     def get_repos(self, request: Request) -> Response:
         """List all tracked repositories with latest tag and counts.
@@ -284,10 +320,10 @@ class _ReportsController:
         Returns:
             Cursor-paginated DeviationsPage JSON response.
         """
-        after_id: int | None = None
+        cursor: DeviationCursor | None = None
         if params.cursor is not None:
             try:
-                after_id = decode_id_cursor(params.cursor)
+                cursor = decode_deviation_cursor(params.cursor, params.sort)
             except ValueError:
                 return coded("invalid_cursor")
         with self._sessions() as db:
@@ -302,8 +338,8 @@ class _ReportsController:
                     review_before=params.review_before,
                     review_after=params.review_after,
                     sort=params.sort,
-                    after_id=after_id,
                 ),
+                cursor=cursor,
                 limit=params.limit,
             )
         return json_model(page, status_code=200)

@@ -87,7 +87,9 @@ def test_cli_serve_migrates_and_runs_uvicorn(
         factory: bool,
         host: str,
         port: int,
+        proxy_headers: bool,
     ) -> None:
+        assert proxy_headers is False
         events.append(("uvicorn", (app, factory, host, port)))
 
     monkeypatch.setattr("forseti.cli.run_migrations", _fake_migrate)

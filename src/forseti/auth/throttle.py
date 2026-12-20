@@ -5,12 +5,25 @@ from __future__ import annotations
 import threading
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 _WINDOW = timedelta(seconds=60)
 _IP_LIMIT = 5
 _LOCK_AFTER = 5
 _CAP_MINUTES = 60
+_PRUNE_ABOVE = 1024
+_MAX_ACCOUNTS = 10_000
+_FORGET_AFTER = timedelta(hours=24)
+
+
+@dataclass
+class _Failures:
+    """Failed sign-ins for one submitted username, whether or not it exists."""
+
+    count: int
+    last: datetime
+    locked_until: datetime | None = None
 
 
 class LoginThrottle:
@@ -20,12 +33,11 @@ class LoginThrottle:
         self._now = now
         self._lock = threading.Lock()
         self._hits: dict[str, list[datetime]] = defaultdict(list)
-        self._failures: dict[str, int] = {}
-        self._locked_until: dict[str, datetime] = {}
+        self._failures: dict[str, _Failures] = {}
 
     def _prune_stale_hits(self, now: datetime) -> None:
-        """Evict expired IP hit buckets when the map grows past 1024 entries."""
-        if len(self._hits) <= 1024:
+        """Evict expired IP hit buckets when the map grows past its threshold."""
+        if len(self._hits) <= _PRUNE_ABOVE:
             return
         stale = [
             key for key, stamps in self._hits.items() if not any(now - s < _WINDOW for s in stamps)
@@ -52,41 +64,62 @@ class LoginThrottle:
             recent.append(now)
             return False
 
+    def _prune_failures(self, now: datetime) -> None:
+        """Forget old failures, then the oldest ones while the map is too large."""
+        if len(self._failures) <= _PRUNE_ABOVE:
+            return
+        for key in [k for k, rec in self._failures.items() if now - rec.last >= _FORGET_AFTER]:
+            del self._failures[key]
+        # Records are re-inserted on every failure, so the first key is the oldest.
+        while len(self._failures) >= _MAX_ACCOUNTS:
+            del self._failures[next(iter(self._failures))]
+
+    def tracked_accounts(self) -> int:
+        """Return how many usernames have recorded failures.
+
+        Returns:
+            Number of tracked usernames.
+        """
+        with self._lock:
+            return len(self._failures)
+
     def locked_until(self, username: str) -> datetime | None:
         """Return active lockout timestamp for username, if any.
 
         Args:
-            username: Account username.
+            username: Submitted username.
 
         Returns:
             Lock expiry datetime when currently locked, otherwise None.
         """
         with self._lock:
-            until = self._locked_until.get(username.casefold())
-            if until is None or until <= self._now():
-                return None
-            return until
+            record = self._failures.get(username.casefold())
+            until = record.locked_until if record is not None else None
+            return until if until is not None and until > self._now() else None
 
     def record_failure(self, username: str) -> datetime | None:
         """Record a failed login and lock exponentially after five failures.
 
         Args:
-            username: Account username.
+            username: Submitted username.
 
         Returns:
-            Lock expiry datetime when the account is now locked, otherwise None.
+            Lock expiry datetime when the username is now locked, otherwise None.
         """
         key = username.casefold()
+        now = self._now()
         with self._lock:
-            count = self._failures.get(key, 0) + 1
-            self._failures[key] = count
-            if count < _LOCK_AFTER:
-                return None
-            shift = min(count - _LOCK_AFTER, 6)
-            minutes = min(_CAP_MINUTES, 1 << shift)
-            until = self._now() + timedelta(minutes=minutes)
-            self._locked_until[key] = until
-            return until
+            self._prune_failures(now)
+            record = self._failures.pop(key, None)
+            if record is None or now - record.last >= _FORGET_AFTER:
+                record = _Failures(count=0, last=now)
+            record.count += 1
+            record.last = now
+            if record.count >= _LOCK_AFTER:
+                shift = min(record.count - _LOCK_AFTER, 6)
+                record.locked_until = now + timedelta(minutes=min(_CAP_MINUTES, 1 << shift))
+            self._failures[key] = record
+            return record.locked_until
 
     def clear(self, username: str) -> None:
         """Clear recorded failures and lock state after successful login.
@@ -94,6 +127,5 @@ class LoginThrottle:
         Args:
             username: Account username.
         """
-        key = username.casefold()
-        self._failures.pop(key, None)
-        self._locked_until.pop(key, None)
+        with self._lock:
+            self._failures.pop(username.casefold(), None)

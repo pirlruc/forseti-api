@@ -12,12 +12,12 @@ from forseti.models import Base
 
 config = context.config
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
 _url = os.environ.get("FORSETI_DATABASE_URL") or os.environ.get("DATABASE_URL")
 if _url:
-    config.set_main_option("sqlalchemy.url", _url)
+    config.set_main_option("sqlalchemy.url", _url.replace("%", "%%"))
 
 
 def run_migrations_offline() -> None:

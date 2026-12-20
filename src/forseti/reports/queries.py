@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
-import base64
-import json
 from collections import defaultdict
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import ColumnElement, func, literal, select
 from sqlalchemy.orm import Session
 
-from forseti.jsonutil import decode_cursor_object
 from forseti.models import CurrentDeviationView, Deviation, GuardrailVersion, Repo, Report
+from forseti.reports.cursor import (
+    DeviationCursor,
+    DeviationSort,
+    after_cursor,
+    encode_deviation_cursor,
+    order_columns,
+)
 from forseti.reports.diff import (
     DeviationFields,
     DeviationSummary,
@@ -23,6 +26,7 @@ from forseti.reports.diff import (
     deviation_fields_from_row,
     to_summary,
 )
+from forseti.reports.findings import DUE_SOON_DAYS, effective_findings
 
 
 class RepoSummary(BaseModel):
@@ -105,61 +109,6 @@ def _utc_today() -> date:
     return datetime.now(UTC).date()
 
 
-def _effective_findings(
-    stored_findings: Sequence[str],
-    review_date: date,
-    today: date,
-) -> list[str]:
-    """Re-evaluate time-dependent review findings against today's UTC date.
-
-    Args:
-        stored_findings: Findings stored at ingest time.
-        review_date: Deviation review deadline date.
-        today: Current UTC date.
-
-    Returns:
-        Effective finding codes for today.
-    """
-    out = [f for f in stored_findings if f not in {"review_expired", "review_due_30d"}]
-    if review_date < today:
-        out.append("review_expired")
-    elif (review_date - today).days <= 30:
-        out.append("review_due_30d")
-    return out
-
-
-def encode_id_cursor(last_id: int) -> str:
-    """Encode an integer row ID into an opaque URL-safe cursor.
-
-    Args:
-        last_id: Last returned row primary key.
-
-    Returns:
-        Base64 URL-safe cursor string.
-    """
-    raw = json.dumps({"id": last_id}).encode("utf-8")
-    return base64.urlsafe_b64encode(raw).decode("ascii")
-
-
-def decode_id_cursor(cursor: str) -> int:
-    """Decode an opaque cursor into an integer ID.
-
-    Args:
-        cursor: Base64 URL-safe cursor string.
-
-    Returns:
-        Decoded integer ID.
-
-    Raises:
-        ValueError: When cursor is malformed.
-    """
-    parsed = decode_cursor_object(cursor)
-    id_val = parsed.get("id")
-    if not isinstance(id_val, int):
-        raise ValueError("invalid_cursor")
-    return id_val
-
-
 def _build_repo_summary(
     repo: Repo,
     latest: Report | None,
@@ -177,7 +126,7 @@ def _build_repo_summary(
     Returns:
         Populated RepoSummary DTO.
     """
-    finding_count = sum(len(_effective_findings(d.findings, d.review, today)) for d in devs)
+    finding_count = sum(len(effective_findings(d.findings, d.review, today)) for d in devs)
     return RepoSummary(
         id=repo.id,
         github_repository_id=repo.github_repository_id,
@@ -227,6 +176,27 @@ def list_repos(db: Session) -> list[RepoSummary]:
     ]
 
 
+def _find_repo(db: Session, full_name: str) -> Repo | None:
+    """Resolve a repository name, preferring the one that reported last.
+
+    A name can belong to several rows after a rename or delete, because rows are
+    keyed by the GitHub repository ID.
+
+    Args:
+        db: Active database session.
+        full_name: Repository full name (`owner/name`).
+
+    Returns:
+        Matching Repo row or None.
+    """
+    return db.scalar(
+        select(Repo)
+        .where(Repo.full_name == full_name)
+        .order_by(Repo.last_report_at.desc().nulls_last(), Repo.id.desc())
+        .limit(1)
+    )
+
+
 def get_repo_by_name(db: Session, full_name: str) -> RepoSummary | None:
     """Fetch a single repository summary by owner/name.
 
@@ -237,7 +207,7 @@ def get_repo_by_name(db: Session, full_name: str) -> RepoSummary | None:
     Returns:
         RepoSummary when found, otherwise None.
     """
-    repo = db.scalar(select(Repo).where(Repo.full_name == full_name))
+    repo = _find_repo(db, full_name)
     if repo is None:
         return None
     latest = db.scalar(
@@ -305,7 +275,7 @@ def _to_report_list_item(
         status=report.status,
         received_at=report.received_at.isoformat(),
         deviation_count=len(devs),
-        findings_count=sum(len(_effective_findings(d.findings, d.review, today)) for d in devs),
+        findings_count=sum(len(effective_findings(d.findings, d.review, today)) for d in devs),
     )
 
 
@@ -319,7 +289,7 @@ def list_repo_reports(db: Session, full_name: str) -> list[ReportListItem] | Non
     Returns:
         List of ReportListItem, or None when repository does not exist.
     """
-    repo = db.scalar(select(Repo).where(Repo.full_name == full_name))
+    repo = _find_repo(db, full_name)
     if repo is None:
         return None
     reports = db.scalars(
@@ -371,14 +341,7 @@ def get_report_detail(db: Session, report_id: int) -> ReportDetail | None:
         ver = db.get(GuardrailVersion, report.guardrails_version_id)
         version_tag = ver.tag if ver is not None else None
     today = _utc_today()
-    summaries: list[DeviationSummary] = []
-    for dev in devs:
-        summary = to_summary(dev)
-        summaries.append(
-            summary.model_copy(
-                update={"findings": _effective_findings(summary.findings, dev.review, today)}
-            )
-        )
+    summaries = [to_summary(dev, today) for dev in devs]
     return ReportDetail(
         id=report.id,
         repo_full_name=repo.full_name,
@@ -418,7 +381,7 @@ def get_report_diff(
         return None
     base_rows = db.scalars(select(Deviation).where(Deviation.report_id == base.id)).all()
     target_rows = db.scalars(select(Deviation).where(Deviation.report_id == target.id)).all()
-    added, removed, changed = compute_diff(list(base_rows), list(target_rows))
+    added, removed, changed = compute_diff(list(base_rows), list(target_rows), _utc_today())
     return ReportDiffResponse(
         base_report_id=base.id,
         base_tag=base.tag,
@@ -440,8 +403,7 @@ class DeviationFilter(BaseModel):
     finding: str | None = None
     review_before: date | None = None
     review_after: date | None = None
-    sort: Literal["id_asc", "review_asc", "review_desc"] = "id_asc"
-    after_id: int | None = None
+    sort: DeviationSort = "id_asc"
 
 
 def _finding_predicate(finding: str, today: date) -> ColumnElement[bool]:
@@ -458,22 +420,19 @@ def _finding_predicate(finding: str, today: date) -> ColumnElement[bool]:
     if finding == "review_expired":
         return view.review < today
     if finding == "review_due_30d":
-        return (view.review >= today) & (view.review <= today + timedelta(days=30))
+        return (view.review >= today) & (view.review <= today + timedelta(days=DUE_SOON_DAYS))
     return literal(finding) == func.any(view.findings)
 
 
 def _deviation_predicates(
     flt: DeviationFilter,
     today: date,
-    *,
-    include_cursor: bool = True,
 ) -> list[ColumnElement[bool]]:
     """Build optional WHERE predicates for a current_deviations query.
 
     Args:
         flt: Deviation filter parameters.
         today: Current UTC date for dynamic review findings.
-        include_cursor: Whether to include keyset cursor predicate.
 
     Returns:
         List of SQLAlchemy boolean column expressions.
@@ -490,8 +449,6 @@ def _deviation_predicates(
         preds.append(view.review <= flt.review_before)
     if flt.review_after is not None:
         preds.append(view.review >= flt.review_after)
-    if include_cursor and flt.after_id is not None:
-        preds.append(view.id > flt.after_id)
     return preds
 
 
@@ -499,6 +456,7 @@ def query_current_deviations(
     db: Session,
     flt: DeviationFilter | None = None,
     *,
+    cursor: DeviationCursor | None = None,
     limit: int = 50,
 ) -> DeviationsPage:
     """Query the current_deviations SQL view with filters and cursor pagination.
@@ -506,6 +464,7 @@ def query_current_deviations(
     Args:
         db: Active database session.
         flt: Optional deviation filter parameters.
+        cursor: Optional position of the last row already served.
         limit: Maximum page size (1..200).
 
     Returns:
@@ -513,18 +472,15 @@ def query_current_deviations(
     """
     active = flt or DeviationFilter()
     today = _utc_today()
-    base_preds = _deviation_predicates(active, today, include_cursor=False)
-    total = int(db.scalar(select(func.count(CurrentDeviationView.id)).where(*base_preds)) or 0)
-    preds = _deviation_predicates(active, today, include_cursor=True)
-    order_cols = (
-        (CurrentDeviationView.review.asc(), CurrentDeviationView.id.asc())
-        if active.sort == "review_asc"
-        else (CurrentDeviationView.review.desc(), CurrentDeviationView.id.asc())
-        if active.sort == "review_desc"
-        else (CurrentDeviationView.id.asc(),)
-    )
+    preds = _deviation_predicates(active, today)
+    total = int(db.scalar(select(func.count(CurrentDeviationView.id)).where(*preds)) or 0)
+    if cursor is not None:
+        preds.append(after_cursor(cursor))
     rows = db.scalars(
-        select(CurrentDeviationView).where(*preds).order_by(*order_cols).limit(limit + 1)
+        select(CurrentDeviationView)
+        .where(*preds)
+        .order_by(*order_columns(active.sort))
+        .limit(limit + 1)
     ).all()
     has_more = len(rows) > limit
     items = [
@@ -535,10 +491,12 @@ def query_current_deviations(
             "report_tag": row.report_tag,
             "report_received_at": row.report_received_at.isoformat(),
             "report_status": row.report_status,
-            **deviation_fields_from_row(row),
-            "findings": _effective_findings(row.findings, row.review, today),
+            **deviation_fields_from_row(row, today),
         })
         for row in rows[:limit]
     ]
-    next_cursor = encode_id_cursor(items[-1].id) if has_more and items else None
+    next_cursor: str | None = None
+    if has_more:
+        last = rows[limit - 1]
+        next_cursor = encode_deviation_cursor(DeviationCursor(active.sort, last.id, last.review))
     return DeviationsPage(total=total, items=items, next_cursor=next_cursor)

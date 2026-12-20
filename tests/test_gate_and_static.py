@@ -97,3 +97,11 @@ def test_spa_static_serving_and_api_404(
     assert "Forseti" in client.get("/guardrails/PY-TEST-002").text
     assert "console.log" in client.get("/app.js").text
     assert client.get("/api/v1/does-not-exist").status_code == 404
+
+
+def test_tunnel_gate_matches_the_routed_path(clean_db: Engine, web_root: Path) -> None:
+    """A path that only looks public after normalization stays blocked."""
+    client = TestClient(create_app(build_test_settings(web_root), engine=clean_db))
+    for path in ("/x/%2e%2e/api/v1/healthz", "//api/v1/healthz", "/api/v1/healthz/"):
+        resp = client.get(path, headers={"CF-Ray": "1"}, follow_redirects=False)
+        assert resp.status_code == 404

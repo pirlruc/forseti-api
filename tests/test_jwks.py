@@ -30,7 +30,7 @@ def test_jwks_error_responses() -> None:
         (httpx.Response(200, json={"other": 1}), "jwks_missing_keys"),
         (
             httpx.Response(200, json={"keys": ["skip", {"kid": ""}, {"kid": "b", "kty": "X"}]}),
-            "jwks_invalid_key",
+            "jwks_no_usable_keys",
         ),
     )
     for resp, expected in responses:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -12,13 +13,15 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from forseti.catalog_lock import lock_catalog_shared
 from forseti.models import Deviation, Guardrail, GuardrailVersion, Repo, Report, Threshold
-from forseti.oidc.verifier import OidcClaims, OidcError
+from forseti.oidc.verifier import OidcClaims, OidcError, replay_cutoff
 from forseti.reports.findings import (
     CatalogLookup,
     DeviationInput,
     GuardrailSnapshot,
     compute_findings,
+    effective_findings,
     parse_deviation_entry,
     summarize_findings,
 )
@@ -50,8 +53,10 @@ def load_catalog_lookup(db: Session, version_id: int) -> CatalogLookup:
         for row in rule_rows
     }
     thresh_rows = db.scalars(select(Threshold).where(Threshold.version_id == version_id)).all()
-    thresholds = {(row.pack_dir, row.key): row.default_value for row in thresh_rows}
-    return CatalogLookup(guardrails=guardrails, thresholds=thresholds)
+    thresholds: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
+    for row in thresh_rows:
+        thresholds[row.pack_dir, row.key][row.gid or ""] = row.default_value
+    return CatalogLookup(guardrails=guardrails, thresholds=dict(thresholds))
 
 
 def _consume_jti(db: Session, claims: OidcClaims) -> None:
@@ -111,7 +116,7 @@ def _upsert_repo(db: Session, claims: OidcClaims, now: datetime) -> Repo:
 
 
 def _purge_expired_jti_batch(db: Session, now: datetime) -> None:
-    """Opportunistically delete up to 50 expired oidc_jti rows.
+    """Delete up to 50 oidc_jti rows whose tokens can no longer verify.
 
     Args:
         db: Active database session.
@@ -122,7 +127,7 @@ def _purge_expired_jti_batch(db: Session, now: datetime) -> None:
             "DELETE FROM oidc_jti WHERE jti IN "
             "(SELECT jti FROM oidc_jti WHERE exp < :cutoff LIMIT 50)"
         ),
-        {"cutoff": now},
+        {"cutoff": replay_cutoff(now)},
     )
 
 
@@ -163,24 +168,44 @@ def _extract_guardrails_commit(payload: dict[str, object]) -> str | None:
     return None
 
 
-def _existing_outcome(db: Session, existing: Report, payload_sha256: str) -> IngestOutcome:
+def _payload_digest(payload: dict[str, object]) -> str:
+    """Hash a payload independently of key order and whitespace.
+
+    Args:
+        payload: Report payload dictionary.
+
+    Returns:
+        SHA-256 hex digest of the canonical JSON.
+    """
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _existing_outcome(
+    db: Session,
+    existing: Report,
+    payload_sha256: str,
+    today: date,
+) -> IngestOutcome:
     """Handle idempotent repeat (200) or conflicting tag payload (409).
 
     Args:
         db: Active database session.
         existing: Existing Report row for `(repo_id, tag, sha)`.
-        payload_sha256: SHA-256 hex digest of submitted body bytes.
+        payload_sha256: Canonical digest of the submitted payload.
+        today: Current UTC date.
 
     Returns:
         IngestOutcome with HTTP 200 for identical payload.
 
     Raises:
-        OidcError: With code `immutable_tag_conflict` when payload digest differs.
+        OidcError: With code `immutable_tag_conflict` when the payload differs.
     """
-    if existing.payload_sha256 != payload_sha256:
+    # Reports stored before 0.2.0 hashed the raw body, so compare the payload as well.
+    if payload_sha256 not in {existing.payload_sha256, _payload_digest(existing.payload)}:
         raise OidcError("immutable_tag_conflict")
     rows = db.scalars(select(Deviation).where(Deviation.report_id == existing.id)).all()
-    summary = summarize_findings([list(r.findings) for r in rows])
+    summary = summarize_findings([effective_findings(r.findings, r.review, today) for r in rows])
     return IngestOutcome(
         http_status=200,
         report_id=existing.id,
@@ -315,9 +340,9 @@ def ingest_report(
         IntegrityError: When concurrent report insertion fails outside conflict handling.
     """
     _ = raw_body
-    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-    payload_sha256 = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    payload_sha256 = _payload_digest(payload)
     try:
+        lock_catalog_shared(db)
         _consume_jti(db, claims)
         _purge_expired_jti_batch(db, now)
         repo = _upsert_repo(db, claims, now)
@@ -329,7 +354,7 @@ def ingest_report(
             )
         )
         if existing is not None:
-            outcome = _existing_outcome(db, existing, payload_sha256)
+            outcome = _existing_outcome(db, existing, payload_sha256, now.date())
         else:
             try:
                 with db.begin_nested():
@@ -354,7 +379,7 @@ def ingest_report(
                 )
                 if existing is None:
                     raise
-                outcome = _existing_outcome(db, existing, payload_sha256)
+                outcome = _existing_outcome(db, existing, payload_sha256, now.date())
         db.commit()
         return outcome
     except OidcError:

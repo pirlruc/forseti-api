@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import Request
 from jwt import InvalidTokenError
 
-from forseti.oidc.jwks import JwksCache, JwksError
+from forseti.oidc.jwks import JwksCache, JwksError, JwksUnavailableError
 from forseti.settings import DEFAULT_OIDC_ISSUER, Settings
 
 MAX_REPORT_BODY_BYTES = 262_144
 _LEEWAY_SECONDS = 60
+# Covers the time between verifying a token and recording its jti.
+_REPLAY_MARGIN_SECONDS = 300
 _CLAIM_KEYS: tuple[str, ...] = (
     "repository",
     "repository_id",
@@ -29,10 +31,18 @@ _CLAIM_KEYS: tuple[str, ...] = (
 class OidcError(RuntimeError):
     """Structured OIDC or ingest request error carrying a catalog error code."""
 
-    def __init__(self, code: str, detail: str | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        detail: str | None = None,
+        *,
+        retry_after: int | None = None,
+    ) -> None:
         super().__init__(detail or code)
         self.code = code
         self.detail = detail
+        self.retry_after = retry_after
+        self.repository: str | None = None
 
 
 @dataclass(frozen=True)
@@ -50,6 +60,18 @@ class OidcClaims:
     run_id: str
     run_attempt: str
     job_workflow_ref: str
+
+
+def replay_cutoff(now: datetime) -> datetime:
+    """Return the expiry before which a used jti can be forgotten.
+
+    Args:
+        now: Current UTC timestamp.
+
+    Returns:
+        Timestamp older than any `exp` that could still verify.
+    """
+    return now - timedelta(seconds=_LEEWAY_SECONDS + _REPLAY_MARGIN_SECONDS)
 
 
 def extract_bearer_token(authorization: str | None) -> str:
@@ -133,6 +155,8 @@ def verify_oidc_token(token: str, settings: Settings, jwks_cache: JwksCache) -> 
     kid = _parse_rs256_kid(token)
     try:
         signing_key = jwks_cache.get_signing_key(kid)
+    except JwksUnavailableError as exc:
+        raise OidcError("jwks_unavailable") from exc
     except JwksError as exc:
         raise OidcError("invalid_token", str(exc)) from exc
 

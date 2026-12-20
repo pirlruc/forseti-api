@@ -9,7 +9,8 @@ from fastapi import Request
 from starlette.types import Message, Scope
 
 from conftest import build_test_settings
-from forseti.auth.gate import SecurityHeadersMiddleware, TunnelScopeGate, client_ip
+from forseti.auth.client_address import client_ip
+from forseti.auth.gate import SecurityHeadersMiddleware, TunnelScopeGate
 from forseti.oidc.rate_limit import SlidingWindowLimiter
 from forseti.settings import DEFAULT_OIDC_JWKS_URL, Settings, normalize_path
 
@@ -37,7 +38,7 @@ def test_client_ip_and_path_helpers(web_root: Path) -> None:
         "type": "http",
         "method": "GET",
         "path": "/",
-        "headers": [(b"x-forwarded-for", b"198.51.100.6, 10.0.0.1")],
+        "headers": [(b"x-forwarded-for", b"10.9.9.9, 198.51.100.6")],
         "client": ("10.0.0.1", 1),
     }
     s_none: Scope = {"type": "http", "method": "GET", "path": "/", "headers": [], "client": None}

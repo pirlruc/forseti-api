@@ -9,6 +9,11 @@ from hypothesis import strategies as st
 
 from forseti.guardrails.importer import semver_sort_key
 from forseti.guardrails.search import decode_search_cursor, encode_search_cursor
+from forseti.reports.cursor import (
+    DeviationCursor,
+    decode_deviation_cursor,
+    encode_deviation_cursor,
+)
 from forseti.reports.findings import (
     CatalogLookup,
     DeviationInput,
@@ -16,7 +21,6 @@ from forseti.reports.findings import (
     compute_findings,
     serialize_threshold_value,
 )
-from forseti.reports.queries import decode_id_cursor, encode_id_cursor
 
 
 @given(days_offset=st.integers(min_value=-365, max_value=365), epic=st.sampled_from(["E-1", "   "]))
@@ -72,7 +76,7 @@ def test_property_catalog_findings(deprecated: bool, known: bool, org_default: s
             if known
             else {}
         ),
-        thresholds={("python", "branch_coverage"): "95"},
+        thresholds={("python", "branch_coverage"): {"PY-TEST-002": "95"}},
     )
     findings = compute_findings(entry, catalog, today)
     assert ("unknown_id" in findings) == (not known)
@@ -93,7 +97,8 @@ def test_property_search_cursor_roundtrip(rank: float, gid: str) -> None:
 @given(row_id=st.integers(min_value=1, max_value=1_000_000_000))
 def test_property_id_cursor_roundtrip(row_id: int) -> None:
     """Verify opaque ID cursor encoding roundtrips losslessly."""
-    assert decode_id_cursor(encode_id_cursor(row_id)) == row_id
+    position = DeviationCursor("id_asc", row_id)
+    assert decode_deviation_cursor(encode_deviation_cursor(position), "id_asc") == position
 
 
 @given(

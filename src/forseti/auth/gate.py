@@ -1,4 +1,4 @@
-"""Tunnel scoping middleware, client IP resolution, and session/CSRF dependencies."""
+"""Tunnel scoping middleware and session/CSRF checks."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from forseti.auth.service import UserView, resolve_user, utc_now
 from forseti.auth.tokens import tokens_match
 from forseti.errors import SECURITY_HEADERS, coded
-from forseti.settings import Settings, normalize_path
+from forseti.settings import Settings
 
 _TUNNEL_HEADERS: tuple[str, ...] = ("cf-connecting-ip", "cf-ray", "cdn-loop")
 
@@ -38,7 +38,7 @@ class TunnelScopeGate:
         headers = Headers(scope=scope)
         if any(name in headers for name in _TUNNEL_HEADERS):
             method = str(scope.get("method", "")).upper()
-            path = normalize_path(str(scope.get("path", "/")))
+            path = str(scope.get("path", "/"))  # exactly what the router matches
             if (method, path) not in self._allowed:
                 response = coded("not_found")
                 await response(scope, receive, send)
@@ -77,28 +77,6 @@ class SecurityHeadersMiddleware:
             await send(message)
 
         await self._app(scope, receive, send_with_headers)
-
-
-def client_ip(request: Request, settings: Settings) -> str:
-    """Resolve client IP respecting the FORSETI_TRUSTED_PROXY setting.
-
-    Args:
-        request: Incoming FastAPI request.
-        settings: Runtime settings.
-
-    Returns:
-        Client IP address string.
-    """
-    if settings.trusted_proxy:
-        cf_ip = request.headers.get("cf-connecting-ip", "").strip()
-        if cf_ip:
-            return cf_ip
-        xff = request.headers.get("x-forwarded-for", "").strip()
-        if xff:
-            return xff.split(",", 1)[0].strip()
-    if request.client is not None and request.client.host:
-        return request.client.host
-    return "unknown"
 
 
 @dataclass(frozen=True)

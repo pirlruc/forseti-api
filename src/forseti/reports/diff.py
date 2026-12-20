@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from pydantic import BaseModel
 
 from forseti.models import CurrentDeviationView, Deviation
+from forseti.reports.findings import effective_findings
 
 
 class DeviationCore(BaseModel):
@@ -56,11 +59,14 @@ class ReportDiffResponse(BaseModel):
     changed: list[DeviationChange]
 
 
-def deviation_core_from_row(row: Deviation | CurrentDeviationView) -> dict[str, object]:
+def deviation_core_from_row(
+    row: Deviation | CurrentDeviationView, today: date
+) -> dict[str, object]:
     """Extract core deviation keyword values from a row or view.
 
     Args:
         row: Deviation ORM row or CurrentDeviationView projection.
+        today: UTC date used for the review findings.
 
     Returns:
         Dictionary of core field values.
@@ -73,46 +79,56 @@ def deviation_core_from_row(row: Deviation | CurrentDeviationView) -> dict[str, 
         "owner": row.owner,
         "epic": row.epic,
         "review": row.review.isoformat(),
-        "findings": list(row.findings),
+        "findings": effective_findings(row.findings, row.review, today),
     }
 
 
-def deviation_fields_from_row(row: Deviation | CurrentDeviationView) -> dict[str, object]:
+def deviation_fields_from_row(
+    row: Deviation | CurrentDeviationView,
+    today: date,
+) -> dict[str, object]:
     """Extract shared DeviationFields keyword values from a row or view.
 
     Args:
         row: Deviation ORM row or CurrentDeviationView projection.
+        today: UTC date used for the review findings.
 
     Returns:
         Dictionary of shared field values.
     """
     return {
-        **deviation_core_from_row(row),
+        **deviation_core_from_row(row, today),
         "gid": row.gid,
         "approved_by": row.approved_by,
         "details": row.details,
     }
 
 
-def to_summary(row: Deviation) -> DeviationSummary:
+def to_summary(row: Deviation, today: date) -> DeviationSummary:
     """Convert a Deviation ORM row into a DeviationSummary DTO.
 
     Args:
         row: Persisted Deviation row.
+        today: UTC date used for the review findings.
 
     Returns:
         DeviationSummary Pydantic model.
     """
-    return DeviationSummary.model_validate({"id": row.id, **deviation_fields_from_row(row)})
+    return DeviationSummary.model_validate({
+        "id": row.id,
+        **deviation_fields_from_row(row, today),
+    })
 
 
 def _index_deviations(
     rows: list[Deviation],
+    today: date,
 ) -> dict[tuple[str, str, int], DeviationSummary]:
     """Index deviations by `(gid, key_or_empty, occurrence)` without dropping duplicates.
 
     Args:
         rows: Deviation ORM rows from a report.
+        today: UTC date used for the review findings.
 
     Returns:
         Mapping from unique identity key to DeviationSummary.
@@ -120,7 +136,7 @@ def _index_deviations(
     counts: dict[tuple[str, str], int] = {}
     indexed: dict[tuple[str, str, int], DeviationSummary] = {}
     for row in sorted(rows, key=lambda r: (r.gid, r.key or "", r.id)):
-        summary = to_summary(row)
+        summary = to_summary(row, today)
         base_key = (summary.gid, summary.key or "")
         occ = counts.get(base_key, 0)
         counts[base_key] = occ + 1
@@ -186,18 +202,20 @@ def _find_changes(
 def compute_diff(
     base_rows: list[Deviation],
     target_rows: list[Deviation],
+    today: date,
 ) -> tuple[list[DeviationSummary], list[DeviationSummary], list[DeviationChange]]:
     """Compute added, removed, and changed deviations between two reports.
 
     Args:
         base_rows: Deviations from the baseline (`against`) report.
         target_rows: Deviations from the target report.
+        today: UTC date used for the review findings.
 
     Returns:
         Tuple `(added, removed, changed)`.
     """
-    base_map = _index_deviations(base_rows)
-    target_map = _index_deviations(target_rows)
+    base_map = _index_deviations(base_rows, today)
+    target_map = _index_deviations(target_rows, today)
     added = [target_map[k] for k in sorted(target_map.keys() - base_map.keys())]
     removed = [base_map[k] for k in sorted(base_map.keys() - target_map.keys())]
     return added, removed, _find_changes(base_map, target_map)

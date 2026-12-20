@@ -5,13 +5,14 @@ from __future__ import annotations
 import hashlib
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from forseti.auth.service import utc_now
+from forseti.catalog_lock import lock_catalog_exclusive
 from forseti.guardrails.schemas import validate_catalog_index
 from forseti.jsonutil import loads_object
 from forseti.models import Category, Guardrail, GuardrailVersion, Pack, Threshold
@@ -96,6 +97,24 @@ def _parse_index(raw_bytes: bytes) -> dict[str, object]:
         msg = errors[0] if errors else "Index must be a JSON object."
         raise ImportErrorDetail("schema_invalid", msg)
     return {str(k): v for k, v in parsed.items()}
+
+
+def _reject_duplicates(payload: dict[str, object]) -> None:
+    """Refuse an index that repeats a pack, category, or guardrail.
+
+    Args:
+        payload: Validated index dictionary.
+
+    Raises:
+        ImportErrorDetail: With code `schema_invalid` naming the first duplicate.
+    """
+    for section, field in (("packs", "dir"), ("categories", "token"), ("guardrails", "id")):
+        seen: set[str] = set()
+        for entry in _as_dict_list(payload.get(section)):
+            value = str(entry[field])
+            if value in seen:
+                raise ImportErrorDetail("schema_invalid", f"Duplicate {field} {value!r}.")
+            seen.add(value)
 
 
 def _as_dict_list(value: object) -> list[dict[str, object]]:
@@ -186,10 +205,56 @@ def _insert_guardrails_and_thresholds(
     return len(entries)
 
 
+def _reuse_version(db: Session, existing: GuardrailVersion, today: date) -> ImportResult:
+    """Finish an import whose content is already stored.
+
+    Reports that an earlier race left pending for this version are resolved here.
+
+    Args:
+        db: Active database session.
+        existing: Version with the same index digest.
+        today: Reference UTC date for review findings.
+
+    Returns:
+        ImportResult with `created=False`.
+    """
+    count = db.scalar(select(func.count(Guardrail.id)).where(Guardrail.version_id == existing.id))
+    resolved = recompute_pending_reports(
+        db, version_id=existing.id, commit_sha=existing.commit_sha, today=today
+    )
+    db.commit()
+    return ImportResult(
+        version_id=existing.id,
+        tag=existing.tag,
+        commit_sha=existing.commit_sha,
+        index_sha256=existing.index_sha256,
+        created=False,
+        guardrail_count=count or 0,
+        resolved_reports=resolved,
+    )
+
+
+def _check_tag(tag: str, expected: str | None) -> None:
+    """Refuse an index published under another version's tag.
+
+    Args:
+        tag: Version declared by the index.
+        expected: Requested tag, or None when the caller did not ask for one.
+
+    Raises:
+        ImportErrorDetail: With code `tag_mismatch` when they differ.
+    """
+    if expected is not None and tag.removeprefix("v") != expected.removeprefix("v"):
+        raise ImportErrorDetail(
+            "tag_mismatch", f"Release {expected!r} contains the index of version {tag!r}."
+        )
+
+
 def import_index_bytes(
     db: Session,
     raw_bytes: bytes,
     *,
+    expected_tag: str | None = None,
     now: datetime | None = None,
 ) -> ImportResult:
     """Validate and idempotently import a guardrails catalog index into Postgres.
@@ -197,34 +262,26 @@ def import_index_bytes(
     Args:
         db: Active database session.
         raw_bytes: Raw UTF-8 JSON bytes of the catalog index.
+        expected_tag: Version tag the index must declare, when known.
         now: Optional UTC timestamp override.
 
     Returns:
         ImportResult summarizing version metadata and resolved pending reports.
 
     Raises:
-        ImportErrorDetail: On invalid JSON/schema or conflicting version tag/commit.
+        ImportErrorDetail: On invalid JSON/schema, an unexpected tag, or a version conflict.
     """
     payload = _parse_index(raw_bytes)
+    _reject_duplicates(payload)
+    tag = str(payload["guardrails_version"])
+    _check_tag(tag, expected_tag)
+    ts = now or utc_now()
+    lock_catalog_exclusive(db)
     digest = hashlib.sha256(raw_bytes).hexdigest()
     existing = db.scalar(select(GuardrailVersion).where(GuardrailVersion.index_sha256 == digest))
     if existing is not None:
-        count = int(
-            db.scalar(select(func.count(Guardrail.id)).where(Guardrail.version_id == existing.id))
-            or 0
-        )
-        return ImportResult(
-            version_id=existing.id,
-            tag=existing.tag,
-            commit_sha=existing.commit_sha,
-            index_sha256=existing.index_sha256,
-            created=False,
-            guardrail_count=count,
-            resolved_reports=0,
-        )
+        return _reuse_version(db, existing, ts.date())
 
-    ts = now or utc_now()
-    tag = str(payload["guardrails_version"])
     commit_sha = str(payload["commit"])
     if (
         db.scalar(

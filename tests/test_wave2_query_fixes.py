@@ -74,7 +74,7 @@ def test_search_total_filtered_facets_and_ilike_escape(
 
     facets = client.get("/api/v1/guardrails/facets", params={"pack": "python"})
     assert facets.status_code == 200
-    assert len(facets.json()["packs"]) == 1
+    assert [b["value"] for b in facets.json()["languages"]] == ["python"]
 
 
 def _post_report(

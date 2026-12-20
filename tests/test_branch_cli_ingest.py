@@ -100,4 +100,4 @@ def test_diff_unchanged_and_threshold_scalars() -> None:
         details=None,
         findings=[],
     )
-    assert compute_diff([base_item], [base_item]) == ([], [], [])
+    assert compute_diff([base_item], [base_item], date(2026, 12, 15)) == ([], [], [])

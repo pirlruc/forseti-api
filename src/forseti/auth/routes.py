@@ -8,7 +8,8 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
-from forseti.auth.gate import authenticate_request, client_ip, require_auth_and_csrf
+from forseti.auth.client_address import client_ip
+from forseti.auth.gate import authenticate_request, require_auth_and_csrf
 from forseti.auth.service import LoginDeps, UserView, attempt_login, drop_session
 from forseti.errors import coded, finish, json_model
 from forseti.settings import Settings

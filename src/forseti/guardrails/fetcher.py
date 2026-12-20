@@ -160,4 +160,4 @@ def fetch_and_import_release(
     actual_sha = hashlib.sha256(index_bytes).hexdigest()
     if actual_sha != expected_sha:
         raise ImportErrorDetail("checksum_mismatch", "Downloaded index SHA-256 mismatch.")
-    return import_index_bytes(db, index_bytes)
+    return import_index_bytes(db, index_bytes, expected_tag=clean_tag)

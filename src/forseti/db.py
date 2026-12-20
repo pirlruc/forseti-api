@@ -22,7 +22,7 @@ def create_db_engine(database_url: str) -> Engine:
     Returns:
         Configured SQLAlchemy Engine with pool pre-ping enabled.
     """
-    return create_engine(database_url, pool_pre_ping=True, future=True)
+    return create_engine(database_url, pool_pre_ping=True, hide_parameters=True)
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
@@ -51,7 +51,7 @@ def alembic_config(database_url: str) -> Config:
     ini_path = repo_root / "alembic.ini"
     cfg = Config(str(ini_path)) if ini_path.exists() else Config()
     cfg.set_main_option("script_location", str(repo_root / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", database_url)
+    cfg.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
     return cfg
 
 

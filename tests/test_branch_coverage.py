@@ -16,7 +16,8 @@ from sqlalchemy.exc import IntegrityError
 from starlette.requests import Request
 
 from conftest import OidcKeyPair, build_test_settings, make_mock_client
-from forseti.auth.gate import authenticate_request, client_ip
+from forseti.auth.client_address import client_ip
+from forseti.auth.gate import authenticate_request
 from forseti.auth.service import LoginDeps, attempt_login, create_user
 from forseti.auth.throttle import LoginThrottle
 from forseti.cli import run_cli
@@ -38,9 +39,7 @@ from forseti.oidc.verifier import (
     extract_bearer_token,
     verify_oidc_token,
 )
-from forseti.reports.queries import (
-    decode_id_cursor,
-)
+from forseti.reports.cursor import decode_deviation_cursor
 from forseti.routes.health import build_health_router
 from forseti.static import mount_spa
 
@@ -77,7 +76,7 @@ def test_client_ip_proxy_headers(tmp_path: Path) -> None:
         == "198.51.100.2"
     )
     assert (
-        client_ip(_fake_request([(b"x-forwarded-for", b"203.0.113.5, 10.0.0.2")]), trusted)
+        client_ip(_fake_request([(b"x-forwarded-for", b"10.9.9.9, 203.0.113.5")]), trusted)
         == "203.0.113.5"
     )
     assert client_ip(_fake_request([], client_host=None), trusted) == "unknown"
@@ -142,7 +141,7 @@ def test_importer_fetcher_schemas_and_cursors(
     with pytest.raises(ValueError, match="invalid_cursor"):
         decode_cursor_object("bm90LWEtZGljdA==")
     with pytest.raises(ValueError, match="invalid_cursor"):
-        decode_id_cursor("eyJpZCI6ICJub3QtaW50In0=")
+        decode_deviation_cursor("eyJpZCI6ICJub3QtaW50In0=", "id_asc")
 
     def bad_shape(_req: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"unexpected": True})
