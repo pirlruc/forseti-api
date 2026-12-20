@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Bundle `forseti-web` v0.3.0. It fixes sign-out, expired sessions, "Load more", and the "Review expired" view, and it adds keyboard support. The API is unchanged.
 
+### Fixed
+
+- The local smoke test builds the image. Before, it could reuse an old one.
+
 ## [0.3.0] - 2026-12-20
 
 ### Upgrade notes

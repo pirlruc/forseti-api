@@ -164,7 +164,7 @@ if git grep -nl "${A1_TOKEN}" -- ':!docs/guardrails' ':!.github/scaffold'; then
 fi
 
 docker build -t forseti:local .
-docker compose -f compose.yaml -f compose.smoke.yaml -p forseti-smoke up -d --wait
+docker compose -f compose.yaml -f compose.smoke.yaml -p forseti-smoke up -d --build --wait
 docker compose -f compose.yaml -f compose.smoke.yaml -p forseti-smoke down -v
 bash scripts/check-ci-docker.sh
 if [ "${RUN_ZAP:-0}" = "1" ]; then
