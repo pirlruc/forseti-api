@@ -26,6 +26,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Require the tag to match the package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          declared="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)"
+          if [[ "${TAG#v}" != "${declared}" ]]; then
+            echo "::error::tag ${TAG} does not match pyproject version ${declared}"
+            exit 1
+          fi
+
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -50,12 +61,13 @@ jobs:
           retention-days: 1 # CI-041
 
   publish-image:
+    needs: [prepare]
     permissions:
       contents: read
       packages: write
       id-token: write # CI-038: keyless cosign + provenance
       attestations: write
-    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
+    uses: pirlruc/containerdevops/.github/workflows/container-publish.yml@0932e93c135aff3a2fc90c358cd45a8cdbc13f4a # 6.17.1
     with:
       dockerfile: Dockerfile
       image_name: forseti
@@ -70,7 +82,7 @@ jobs:
       image_documentation: https://github.com/pirlruc/forseti-api#readme
       image_url: https://github.com/pirlruc/forseti-api
       blocking: true
-      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
+      scripts_ref: 0932e93c135aff3a2fc90c358cd45a8cdbc13f4a
 
   release-sign:
     needs: [prepare, publish-image]
@@ -78,7 +90,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
-    uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-release-sign.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       tag: ${{ github.ref_name }}
       release_artifact: release-assets
