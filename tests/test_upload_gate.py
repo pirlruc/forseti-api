@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from conftest import seed_admin_and_login
-from support import make_client
+from tests.conftest import seed_admin_and_login
+from tests.support import make_client
 
 _URL = "/api/v1/admin/guardrail-versions"
 

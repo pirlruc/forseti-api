@@ -11,12 +11,12 @@ import httpx
 import pytest
 from sqlalchemy import Engine
 
-from conftest import build_test_settings
 from forseti.db import make_session_factory
 from forseti.guardrails.fetcher import fetch_and_import_release
 from forseti.guardrails.importer import ImportErrorDetail, import_index_bytes
 from forseti.reports.ingest import ingest_report
-from support import edited_index, make_claims, make_deviation, make_payload
+from tests.conftest import build_test_settings
+from tests.support import edited_index, make_claims, make_deviation, make_payload
 
 _ASSET = "-".join(("guardrails", "index.json"))
 

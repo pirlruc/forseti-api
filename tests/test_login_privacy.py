@@ -7,11 +7,11 @@ from pathlib import Path
 
 from sqlalchemy import Engine, select
 
-from conftest import build_test_settings
 from forseti.auth.service import LoginDeps, attempt_login, create_user, open_session
 from forseti.auth.throttle import LoginThrottle
 from forseti.db import make_session_factory
 from forseti.models import LoginAttempt, SessionRow, User
+from tests.conftest import build_test_settings
 
 
 def test_known_and_unknown_users_lock_identically(clean_db: Engine, tmp_path: Path) -> None:

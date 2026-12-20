@@ -12,7 +12,7 @@ from forseti.guardrails.search import SearchFilters, compute_facets, get_guardra
 from forseti.models import Deviation, Repo
 from forseti.reports.ingest import ingest_report
 from forseti.reports.queries import get_repo_by_name, get_report_diff, list_repo_reports
-from support import make_claims, make_deviation, make_payload
+from tests.support import make_claims, make_deviation, make_payload
 
 
 def test_diff_and_guardrail_detail_reevaluate_review(

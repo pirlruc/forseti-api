@@ -9,7 +9,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from conftest import build_test_settings
 from forseti.cli import run_cli
 from forseti.db import make_session_factory
 from forseti.guardrails.fetcher import (
@@ -38,6 +37,7 @@ from forseti.reports.queries import (
     list_repos,
 )
 from forseti.settings import normalize_path
+from tests.conftest import build_test_settings
 
 
 def test_repo_queries_fetcher_errors_and_cli_commands(

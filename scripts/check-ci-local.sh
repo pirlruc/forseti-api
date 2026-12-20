@@ -32,31 +32,39 @@ print(f"mypy any density: {density:.3f} per 1K SLOC ({anys} any / {sloc} SLOC)")
 if density >= 1.0:
     sys.exit(f"mypy any density {density:.3f} >= 1.0 per 1K SLOC")
 PY
-uv run pylint --fail-under=9.5 src tests
-uv run python - <<'PY'
+# Same scope as CI: "." resolves imports from the repository root. docs is a submodule.
+PYLINT_ARGS=(. '--ignore=.devops,build,.gradle,.venv,.github,docs' '--ignore-paths=^(\./)?scripts(/|$)')
+uv run pylint "${PYLINT_ARGS[@]}" --fail-under=9.5
+uv run python - "${PYLINT_ARGS[@]}" <<'PY'
 import json
 import subprocess
 import sys
 from pathlib import Path
 
-out = subprocess.run(
-    ["pylint", "src", "--output-format=json", "--exit-zero"],
-    capture_output=True,
-    text=True,
-    check=False,
+
+def findings(cmd: list[str]) -> list[dict[str, object]]:
+    out = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    return json.loads(out.stdout or "[]")
+
+
+# Same scope and sum as the CI gate "Code issues per KLoC": the whole repo, pylint plus ruff.
+pylint = findings(["pylint", *sys.argv[1:], "--output-format=json", "--exit-zero"])
+ruff = findings(
+    ["ruff", "check", "src", "tests", "--extend-select", "D107", "--output-format=json"]
 )
-issues = json.loads(out.stdout or "[]")
-errors = [i for i in issues if i.get("type") in ("error", "fatal")]
+errors = [i for i in pylint if i.get("type") in ("error", "fatal")]
 sloc = sum(
     sum(1 for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#"))
-    for p in Path("src").rglob("*.py")
+    for folder in ("src", "tests")
+    for p in Path(folder).rglob("*.py")
 )
-rate = (len(issues) * 1000.0) / max(sloc, 1)
-print(f"pylint src ok: errors={len(errors)} total_issues={len(issues)} rate={rate:.2f}/1K SLOC")
+total = len(pylint) + len(ruff)
+rate = (total * 1000.0) / max(sloc, 1)
+print(f"code issues: pylint={len(pylint)} ruff={len(ruff)} rate={rate:.2f}/1K SLOC")
 if errors:
     sys.exit(f"pylint errors found: {errors[:3]}")
 if rate > 5.0:
-    sys.exit(f"pylint issue rate {rate:.2f} > 5.0 per 1K SLOC")
+    sys.exit(f"code issue rate {rate:.2f} > 5.0 per 1K SLOC")
 PY
 uv run pytest -q --cov-report=json
 uv run python - <<'PY'

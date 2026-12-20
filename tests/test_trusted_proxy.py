@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 from fastapi import Request
 
-from conftest import build_test_settings
 from forseti.auth.client_address import client_ip
 from forseti.auth.startup import StartupRefusal, check_runtime
 from forseti.settings import DEFAULT_OIDC_JWKS_URL, Settings
+from tests.conftest import build_test_settings
 
 
 def _request(peer: str, **headers: str) -> Request:

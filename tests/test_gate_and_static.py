@@ -8,9 +8,9 @@ import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine
 
-from conftest import MutableJwksHandler, OidcKeyPair, build_test_settings
 from forseti.app import create_app
 from forseti.jsonutil import loads_object
+from tests.conftest import MutableJwksHandler, OidcKeyPair, build_test_settings
 
 
 def _assert_tunnel_blocked(client: TestClient, hdrs: dict[str, str]) -> None:

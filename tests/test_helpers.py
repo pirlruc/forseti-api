@@ -8,11 +8,11 @@ from pathlib import Path
 from fastapi import Request
 from starlette.types import Message, Scope
 
-from conftest import build_test_settings
 from forseti.auth.client_address import client_ip
 from forseti.auth.gate import SecurityHeadersMiddleware, TunnelScopeGate
 from forseti.oidc.rate_limit import SlidingWindowLimiter
 from forseti.settings import DEFAULT_OIDC_JWKS_URL, Settings, normalize_path
+from tests.conftest import build_test_settings
 
 
 def test_client_ip_and_path_helpers(web_root: Path) -> None:

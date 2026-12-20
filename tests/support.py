@@ -11,10 +11,10 @@ import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import MutableJwksHandler, OidcKeyPair, build_test_settings, mint_jwt
 from forseti.app import create_app
 from forseti.jsonutil import loads_object
 from forseti.oidc.verifier import OidcClaims
+from tests.conftest import MutableJwksHandler, OidcKeyPair, build_test_settings, mint_jwt
 
 
 def make_claims(**overrides: str) -> OidcClaims:

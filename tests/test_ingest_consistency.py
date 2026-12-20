@@ -10,14 +10,14 @@ import pytest
 from sqlalchemy import Engine, select, update
 from sqlalchemy.orm import Session
 
-from conftest import build_test_settings
 from forseti.cli import run_cli
 from forseti.db import make_session_factory
 from forseti.guardrails.importer import import_index_bytes
 from forseti.models import OidcJti, Report
 from forseti.oidc.verifier import OidcError
 from forseti.reports.ingest import IngestOutcome, ingest_report
-from support import make_claims, make_deviation, make_payload
+from tests.conftest import build_test_settings
+from tests.support import make_claims, make_deviation, make_payload
 
 
 def _ingest(db: Session, payload: dict[str, object], **claims: str) -> IngestOutcome:

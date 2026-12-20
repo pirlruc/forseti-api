@@ -10,7 +10,9 @@ import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import (
+from forseti.app import create_app
+from forseti.jsonutil import loads_object
+from tests.conftest import (
     MutableJwksHandler,
     OidcKeyPair,
     build_test_settings,
@@ -18,9 +20,7 @@ from conftest import (
     seed_admin_and_login,
     upload_synthetic_index,
 )
-from forseti.app import create_app
-from forseti.jsonutil import loads_object
-from support import edited_index
+from tests.support import edited_index
 
 _ASSET_JSON = "-".join(("guardrails", "index.json"))
 _ASSET_SHA = f"{_ASSET_JSON}.sha256"

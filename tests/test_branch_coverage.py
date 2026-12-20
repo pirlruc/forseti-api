@@ -15,7 +15,6 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.exc import IntegrityError
 from starlette.requests import Request
 
-from conftest import OidcKeyPair, build_test_settings, make_mock_client
 from forseti.auth.client_address import client_ip
 from forseti.auth.gate import authenticate_request
 from forseti.auth.service import LoginDeps, attempt_login, create_user
@@ -42,6 +41,7 @@ from forseti.oidc.verifier import (
 from forseti.reports.cursor import decode_deviation_cursor
 from forseti.routes.health import build_health_router
 from forseti.static import mount_spa
+from tests.conftest import OidcKeyPair, build_test_settings, make_mock_client
 
 
 def _fake_request(

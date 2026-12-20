@@ -10,7 +10,6 @@ from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 
-from conftest import build_test_settings
 from forseti.auth.gate import SecurityHeadersMiddleware
 from forseti.auth.service import open_session, resolve_user
 from forseti.cli import run_cli
@@ -23,6 +22,7 @@ from forseti.reports.ingest import _store_deviations, ingest_report
 from forseti.reports.queries import (
     get_report_diff,
 )
+from tests.conftest import build_test_settings
 
 
 def test_cli_create_admin_and_disabled_user(clean_db: Engine, tmp_path: Path) -> None:

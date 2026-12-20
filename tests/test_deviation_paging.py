@@ -9,9 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import OidcKeyPair, make_mock_client, seed_admin_and_login
 from forseti.jsonutil import loads_object
-from support import make_deviation, make_payload, post_report
+from tests.conftest import OidcKeyPair, make_mock_client, seed_admin_and_login
+from tests.support import make_deviation, make_payload, post_report
 
 _OFFSETS = (40, 10, 25, 10, 40, 3, 25, 10)
 

@@ -45,6 +45,8 @@ Release by pushing an annotated tag only. `common-release-sign.yml` creates the 
 
 ## Known pitfalls
 
+- CI lints the whole repository with `pylint .`. Import test helpers as `tests.conftest` and `tests.support`, because bare names fail there. An extra `sys.path` entry in `pyproject.toml` makes pylint stop with one message, which looks like a pass.
+- `check_suppressions.py` compares commits with `main`. Commit before you rely on its result.
 - The OpenAPI gate treats a new `security` entry or a retyped 422 `detail` as breaking. Route requirements are in `x-required-security-schemes`, and `detail` stays a list for validation errors.
 - Ingest takes a shared advisory lock and import an exclusive one (`catalog_lock.py`). Any new code that changes the catalog must take the exclusive lock.
 - SQLAlchemy `text()` scalars are typed `Any` and count against the mypy density gate. Use `select()` in tests.

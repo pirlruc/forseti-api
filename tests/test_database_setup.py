@@ -11,10 +11,10 @@ from sqlalchemy import Engine, func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 import forseti
-from conftest import TEST_DB_URL
 from forseti.db import alembic_config, create_db_engine, expected_head_revision
 from forseti.models import GuardrailVersion, Threshold
 from forseti.openapi_doc import build_document
+from tests.conftest import TEST_DB_URL
 
 _ROOT = Path(__file__).parents[1]
 

@@ -10,9 +10,9 @@ import httpx
 import pytest
 from sqlalchemy import Engine
 
-from conftest import MutableJwksHandler, OidcKeyPair
 from forseti.oidc.jwks import JwksCache, JwksError
-from support import make_client, make_payload, post_report
+from tests.conftest import MutableJwksHandler, OidcKeyPair
+from tests.support import make_client, make_payload, post_report
 
 
 def _cache(handler: MutableJwksHandler, clock: list[float], cooldown: float = 60.0) -> JwksCache:

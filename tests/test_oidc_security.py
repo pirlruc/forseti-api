@@ -12,14 +12,14 @@ import jwt
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import (
+from forseti.app import create_app
+from tests.conftest import (
     MutableJwksHandler,
     OidcKeyPair,
     build_test_settings,
     make_rsa_keypair,
     mint_jwt,
 )
-from forseti.app import create_app
 
 
 def _client(

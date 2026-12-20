@@ -68,7 +68,7 @@ check_untyped_defs = true
 disallow_incomplete_defs = true
 disallow_untyped_defs = true
 explicit_package_bases = true
-mypy_path = ["src", "tests", "scripts"]
+mypy_path = ["src", "scripts"]
 namespace_packages = true
 no_implicit_optional = true
 plugins = ["pydantic.mypy"]
@@ -80,7 +80,7 @@ warn_unused_configs = true
 exclude = "(^\\.devops|^\\.venv|^migrations|^build|^dist|^docs|^\\.github)"
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "tests"]
+pythonpath = ["src", "."]
 addopts = [
   "--cov=forseti",
   "--cov-branch",
@@ -105,7 +105,7 @@ max-line-length = 100
 ignore = [".venv", ".devops", "build", "dist", "migrations"]
 ignore-patterns = ["^env\\.py$", "^000[0-9]_.*\\.py$"]
 py-version = "3.13"
-source-roots = ["src", "tests", "."]
+source-roots = ["src", "."]
 
 [tool.pylint.messages_control]
 disable = ["too-few-public-methods", "unnecessary-ellipsis"]
@@ -113,7 +113,7 @@ disable = ["too-few-public-methods", "unnecessary-ellipsis"]
 [tool.ruff]
 line-length = 100
 preview = true
-src = ["src", "tests"]
+src = ["src", "."]
 target-version = "py313"
 extend-exclude = [".devops", ".venv", "migrations", "scripts", "docs"]
 

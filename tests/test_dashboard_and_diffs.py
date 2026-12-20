@@ -9,14 +9,14 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import (
+from forseti.jsonutil import loads_object
+from tests.conftest import (
     OidcKeyPair,
     make_mock_client,
     mint_jwt,
     seed_admin_and_login,
     upload_synthetic_index,
 )
-from forseti.jsonutil import loads_object
 
 
 def _seed_versions_and_reports(

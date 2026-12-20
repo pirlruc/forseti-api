@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import MutableJwksHandler, OidcKeyPair, build_test_settings, mint_jwt
 from forseti.app import create_app
 from forseti.auth.service import create_user, find_user, open_session, resolve_user
 from forseti.db import make_session_factory
@@ -20,6 +19,7 @@ from forseti.oidc.jwks import JwksCache, JwksError
 from forseti.oidc.verifier import OidcError, extract_bearer_token
 from forseti.reports.findings import serialize_threshold_value
 from forseti.settings import Settings
+from tests.conftest import MutableJwksHandler, OidcKeyPair, build_test_settings, mint_jwt
 
 
 def test_jwks_error_responses() -> None:

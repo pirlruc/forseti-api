@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import Engine
 
 from forseti.openapi_doc import REQUIRED_SCHEMES, _operations, build_document
-from support import make_client
+from tests.support import make_client
 
 _PUBLIC = {
     ("post", "/api/v1/auth/login"),

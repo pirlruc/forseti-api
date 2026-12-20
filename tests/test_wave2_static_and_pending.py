@@ -9,18 +9,18 @@ import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import (
-    MutableJwksHandler,
-    OidcKeyPair,
-    build_test_settings,
-    mint_jwt,
-)
 from forseti.app import create_app
 from forseti.db import make_session_factory
 from forseti.guardrails.importer import import_index_bytes
 from forseti.reports.queries import (
     get_report_detail,
     list_repo_reports,
+)
+from tests.conftest import (
+    MutableJwksHandler,
+    OidcKeyPair,
+    build_test_settings,
+    mint_jwt,
 )
 
 

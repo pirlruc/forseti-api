@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from sqlalchemy import Engine
 
-from conftest import OidcKeyPair, make_mock_client, seed_admin_and_login
 from forseti.models import Deviation
 from forseti.oidc.verifier import (
     OidcClaims,
@@ -19,6 +18,7 @@ from forseti.reports.diff import compute_diff
 from forseti.reports.findings import serialize_threshold_value
 from forseti.reports.ingest import _extract_guardrails_commit
 from forseti.settings import normalize_path
+from tests.conftest import OidcKeyPair, make_mock_client, seed_admin_and_login
 
 
 def test_oidc_claim_consistency_and_settings_edges() -> None:
