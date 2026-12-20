@@ -18,6 +18,8 @@ services:
       - pgdata:/var/lib/postgresql
     tmpfs:
       - /var/run/postgresql:uid=70,gid=70
+    networks:
+      - data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-forseti} -d $${POSTGRES_DB:-forseti}"]
       interval: 5s
@@ -49,10 +51,14 @@ services:
       FORSETI_SESSION_SECRET: ${FORSETI_SESSION_SECRET:-}
       FORSETI_COOKIE_SECURE: ${FORSETI_COOKIE_SECURE:-true}
       FORSETI_TRUSTED_PROXY: ${FORSETI_TRUSTED_PROXY:-false}
+      FORSETI_TRUSTED_PROXIES: ${FORSETI_TRUSTED_PROXIES:-}
       FORSETI_GUARDRAILS_REPO: ${FORSETI_GUARDRAILS_REPO:-pirlruc/guardrails}
       FORSETI_GUARDRAILS_TOKEN:
+    networks:
+      - data
+      - edge
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${FORSETI_HOST_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/readyz', timeout=3)"]
       interval: 5s
@@ -74,6 +80,8 @@ services:
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
       TUNNEL_TOKEN:
+    networks:
+      - edge
     depends_on:
       api:
         condition: service_healthy
@@ -82,6 +90,12 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+
+# The tunnel shares a network with the API only, so it cannot reach the database.
+networks:
+  data:
+    internal: true
+  edge:
 
 volumes:
   pgdata:

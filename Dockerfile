@@ -94,11 +94,12 @@ COPY --from=builder /rootfs/etc /etc
 COPY --from=builder /rootfs/lib /lib
 COPY --from=builder /rootfs/usr /usr
 
+# Files stay owned by root, so the runtime user cannot change its own code.
 WORKDIR /app
-COPY --from=builder --chown=10001:10001 /app/.venv /app/.venv
-COPY --chown=10001:10001 alembic.ini ./
-COPY --chown=10001:10001 migrations/ ./migrations/
-COPY --from=web-assets --chown=10001:10001 / /app/web/
+COPY --from=builder /app/.venv /app/.venv
+COPY alembic.ini ./
+COPY migrations/ ./migrations/
+COPY --from=web-assets / /app/web/
 
 ENV LANG=C.UTF-8 \
     PATH="/app/.venv/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
