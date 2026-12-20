@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import threading
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -72,20 +71,27 @@ def test_failed_fetch_starts_the_cooldown() -> None:
 
 
 def test_parallel_misses_share_one_fetch(primary_keypair: OidcKeyPair) -> None:
-    """Concurrent first requests trigger one download."""
-    calls: list[int] = []
-    lock = threading.Lock()
+    """Callers that arrive during the first download wait for it and reuse its keys."""
+    callers = 8
+    handler = MutableJwksHandler([primary_keypair.jwk])
+    all_started = threading.Barrier(callers + 1)
 
-    def _slow(_request: httpx.Request) -> httpx.Response:
-        with lock:
-            calls.append(1)
-        time.sleep(0.1)
-        return httpx.Response(200, json={"keys": [primary_keypair.jwk]})
+    def _held_open(request: httpx.Request) -> httpx.Response:
+        all_started.wait(timeout=10)
+        return handler.handle(request)
 
-    cache = JwksCache("https://jwks.invalid", transport=httpx.MockTransport(_slow))
-    with ThreadPoolExecutor(8) as pool:
-        keys = list(pool.map(cache.get_signing_key, ["key-1"] * 8))
-    assert len(keys) == 8 and len(calls) == 1
+    cache = JwksCache("https://jwks.invalid", transport=httpx.MockTransport(_held_open))
+
+    def _call(_index: int) -> str | None:
+        arrival = threading.Thread(target=all_started.wait, kwargs={"timeout": 10})
+        arrival.start()
+        key_id = cache.get_signing_key("key-1").key_id
+        arrival.join()
+        return key_id
+
+    with ThreadPoolExecutor(callers) as pool:
+        found = list(pool.map(_call, range(callers)))
+    assert found == ["key-1"] * callers and handler.request_count == 1
 
 
 def test_key_outage_is_retryable_for_clients(
