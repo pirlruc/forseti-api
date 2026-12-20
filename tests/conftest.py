@@ -93,9 +93,10 @@ def _resolve_test_db_url() -> str:
     explicit = os.environ.get("FORSETI_DATABASE_URL")
     if explicit:
         return explicit
-    default_url = "postgresql+psycopg://forseti:forseti-test-password@127.0.0.1:54330/forseti"
+    port = int(os.environ.get("FORSETI_TEST_DB_PORT", "54330"))
+    default_url = f"postgresql+psycopg://forseti:forseti-test-password@127.0.0.1:{port}/forseti"
     try:
-        with socket.create_connection(("127.0.0.1", 54330), timeout=0.5):
+        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
             return default_url
     except OSError:
         return _docker_bridge_db_url() or default_url

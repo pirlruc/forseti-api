@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import Annotated
 
+import anyio
 import httpx
-from fastapi import APIRouter, File, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -29,9 +30,8 @@ from forseti.guardrails.search import (
     list_versions,
     search_guardrails,
 )
+from forseti.guardrails.upload import UPLOAD_REQUEST_BODY, read_index_upload
 from forseti.settings import Settings
-
-_MAX_INDEX_UPLOAD_BYTES = 16 * 1024 * 1024
 
 
 class SearchQueryParams(SearchFilters):
@@ -220,31 +220,49 @@ class _GuardrailsController:
             items = list_versions(db)
         return json_model_list(list(items), status_code=200)
 
-    async def upload_version(
-        self,
-        request: Request,
-        file: Annotated[UploadFile, File()],
-    ) -> Response:
-        """Import a guardrails catalog index uploaded as a multipart JSON file.
+    def _refuse_mutation(self, request: Request) -> Response | None:
+        """Check session and CSRF for a mutating request.
 
         Args:
-            request: Authenticated session request with CSRF header.
-            file: Uploaded JSON index file.
+            request: Incoming request.
+
+        Returns:
+            Error response, or None when the caller may proceed.
+        """
+        with self._sessions() as db:
+            return require_auth_and_csrf(request, db, self._settings)[1]
+
+    def _import_bytes(self, raw: bytes) -> ImportResult:
+        """Import an index in its own session.
+
+        Args:
+            raw: Index file bytes.
+
+        Returns:
+            Import result.
+        """
+        with self._sessions() as db:
+            return import_index_bytes(db, raw)
+
+    async def upload_version(self, request: Request) -> Response:
+        """Import a guardrails catalog index uploaded as a multipart JSON file.
+
+        The caller is authenticated before the body is read.
+
+        Args:
+            request: Authenticated session request with CSRF header and a `file` part.
 
         Returns:
             ImportVersionResponse JSON (201 created or 200 idempotent).
         """
-        raw = await file.read(_MAX_INDEX_UPLOAD_BYTES + 1)
-        if len(raw) > _MAX_INDEX_UPLOAD_BYTES:
-            return coded("body_too_large")
-        with self._sessions() as db:
-            _, err = require_auth_and_csrf(request, db, self._settings)
-            if err is not None:
-                return err
-            try:
-                result = import_index_bytes(db, raw)
-            except ImportErrorDetail as exc:
-                return coded(exc.code, detail=exc.detail)
+        refusal = await anyio.to_thread.run_sync(self._refuse_mutation, request)
+        if refusal is not None:
+            return refusal
+        try:
+            raw = await read_index_upload(request)
+            result = await anyio.to_thread.run_sync(self._import_bytes, raw)
+        except ImportErrorDetail as exc:
+            return coded(exc.code, detail=exc.detail)
         return _import_response(result)
 
     def fetch_version(self, body: FetchVersionRequest, request: Request) -> Response:
@@ -320,6 +338,7 @@ def build_guardrails_router(
         response_model=ImportVersionResponse,
         status_code=201,
         responses={200: {"model": ImportVersionResponse}},
+        openapi_extra={"requestBody": UPLOAD_REQUEST_BODY},
     )
     router.add_api_route(
         "/admin/guardrail-versions/fetch",

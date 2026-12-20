@@ -17,6 +17,8 @@ from forseti.auth.tokens import new_token, token_hash
 from forseti.models import LoginAttempt, SessionRow, User
 from forseti.settings import Settings
 
+_ATTEMPT_RETENTION = timedelta(days=90)
+
 
 class UserView(BaseModel):
     """Public representation of an authenticated user."""
@@ -182,6 +184,17 @@ class LoginDeps:
     now: Callable[[], datetime]
 
 
+def _purge_expired_rows(db: Session, now: datetime) -> None:
+    """Delete expired sessions and sign-in audit rows past retention.
+
+    Args:
+        db: Active database session (caller commits).
+        now: Current UTC timestamp.
+    """
+    db.execute(delete(SessionRow).where(SessionRow.expires_at <= now))
+    db.execute(delete(LoginAttempt).where(LoginAttempt.attempted_at < now - _ATTEMPT_RETENTION))
+
+
 def _record_attempt(
     db: Session,
     *,
@@ -190,7 +203,7 @@ def _record_attempt(
     succeeded: bool,
     attempted_at: datetime,
 ) -> None:
-    """Persist an audit row in login_attempts.
+    """Persist an audit row in login_attempts and drop expired rows.
 
     Args:
         db: Active database session.
@@ -207,6 +220,7 @@ def _record_attempt(
             attempted_at=attempted_at,
         )
     )
+    _purge_expired_rows(db, attempted_at)
     db.commit()
 
 
@@ -214,7 +228,6 @@ def _handle_bad_credentials(
     db: Session,
     deps: LoginDeps,
     *,
-    has_user: bool,
     username: str,
     ip: str,
 ) -> str:
@@ -223,7 +236,6 @@ def _handle_bad_credentials(
     Args:
         db: Active database session.
         deps: Login dependencies.
-        has_user: Whether the submitted username matched an account.
         username: Submitted username.
         ip: Client IP address.
 
@@ -231,7 +243,7 @@ def _handle_bad_credentials(
         Error code (`locked` or `invalid_credentials`).
     """
     _record_attempt(db, username=username, ip=ip, succeeded=False, attempted_at=deps.now())
-    if has_user and deps.throttle.record_failure(username) is not None:
+    if deps.throttle.record_failure(username) is not None:
         return "locked"
     return "invalid_credentials"
 
@@ -257,17 +269,16 @@ def attempt_login(
         `(UserView, session_token, csrf_token)` on success, or error code string.
     """
     now = deps.now()
-    user = find_user(db, username)
-    if user is not None and deps.throttle.locked_until(user.username) is not None:
+    # Unknown usernames lock too, so the response never reveals which accounts exist.
+    if deps.throttle.locked_until(username) is not None:
         return "locked"
     if deps.throttle.ip_blocked(ip):
         return "rate_limited"
+    user = find_user(db, username)
     stored = None if user is None else user.password_hash
     matched = password_matches(stored, password)
     if user is None or not matched:
-        return _handle_bad_credentials(
-            db, deps, has_user=user is not None, username=username, ip=ip
-        )
+        return _handle_bad_credentials(db, deps, username=username, ip=ip)
     if user.disabled_at is not None:
         _record_attempt(db, username=username, ip=ip, succeeded=False, attempted_at=now)
         return "disabled"

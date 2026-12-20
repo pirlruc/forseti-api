@@ -46,7 +46,7 @@ services:
       FORSETI_COOKIE_SECURE: "true"
       FORSETI_TRUSTED_PROXY: "false"
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${FORSETI_HOST_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/readyz', timeout=3)"]
       interval: 3s

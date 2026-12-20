@@ -7,6 +7,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
+### Upgrade notes
+
+- No new migration. A 0.2.x database works in place.
+- `/openapi.json` is no longer served. Use the `openapi.json` release asset.
+- Set `FORSETI_TRUSTED_PROXIES` to the addresses of your reverse proxies. The older `FORSETI_TRUSTED_PROXY=true` still works, but it trusts any peer.
+- Startup refuses a session secret that still has the `.env.example` placeholder.
+
+### Security
+
+- Keep used OIDC token IDs until no token with that ID can verify, in ingest and in `forseti purge-jti`. They could be purged while the token was still accepted.
+- Lock unknown usernames exactly like known ones, so a login response no longer shows which accounts exist.
+- Read the client address from the trusted end of `X-Forwarded-For`. The first entry, which a client can set, was used before.
+- Match tunnel requests on the path the router uses, not on a normalized copy.
+- Authenticate index uploads before reading the body, and stop reading at the size limit.
+- Hide bound values in database error messages.
+- Keep application files in the image owned by root, and separate the tunnel and database networks in `compose.yaml`.
+
+### Added
+
+- Declare the security schemes and the 401 and 403 responses in OpenAPI. `x-required-security-schemes` names what each route needs.
+- `FORSETI_TRUSTED_PROXIES`, `FORSETI_HOST_PORT` (Compose), and `FORSETI_TEST_DB_PORT` (tests).
+- Problem codes `invalid_request`, `method_not_allowed`, `bad_request`, `internal_error`, `jwks_unavailable`, and `tag_mismatch`.
+- Log every rejected report, including rate limits and schema errors.
+- Delete expired sessions, and sign-in records older than 90 days, at sign-in.
+
+### Changed
+
+- All errors use `application/problem+json`. Validation errors keep `detail` as a list but no longer repeat the submitted values.
+- Facet counts ignore the facet's own filter, so the other choices stay visible.
+- The release fails early when the tag and the package version differ.
+- Bump `commondevops` to v6.20.1, `containerdevops` to 6.17.1, and `pydevops` to 3.11.4.
+
+### Deprecated
+
+- The `after_id` query parameter of `GET /api/v1/deviations` never had an effect. Use `cursor`.
+
+### Fixed
+
+- Page deviations by review date without skipping rows.
+- Stop an import that overlaps an ingest from leaving the report in `pending_version`. Importing a known index again repairs reports already stuck.
+- Compare `org_default` with the deviating guardrail's own threshold when guardrails in a pack share a key.
+- Re-evaluate review findings in report diffs, guardrail details, and repeated ingests.
+- Accept a repeated report that was stored with the pre-0.2.0 hash.
+- Answer duplicate index entries, NUL characters, and out-of-range numbers with a 4xx instead of a 500.
+- Refuse a fetched index whose version differs from the requested tag.
+- Keep verifying tokens through a JWKS outage or one bad key, and answer 503 when no keys are available.
+- Accept percent-encoded characters in the database password.
+- Keep loggers enabled after in-process migrations.
+- Report the real version in the API document. It said 0.1.2.
+- Resolve a reused repository name to the repository that reported last.
+- Let the `0002` downgrade run when guardrails share a threshold key.
+
+### Removed
+
+- `release-digests.yml`, which never ran. `release.yml` already adds the digest table.
+
 ## [0.2.7] - 2026-12-16
 
 ### Added

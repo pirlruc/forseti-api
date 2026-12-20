@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 DUE_SOON_DAYS = 30
+_REVIEW_CODES = frozenset({"review_expired", "review_due_30d"})
 
 
 @dataclass(frozen=True)
@@ -23,7 +25,26 @@ class CatalogLookup:
     """In-memory lookup tables for a resolved guardrail version."""
 
     guardrails: dict[str, GuardrailSnapshot]
-    thresholds: dict[tuple[str, str], str]
+    thresholds: dict[tuple[str, str], dict[str, str]] = field(default_factory=dict)
+
+    def expected_default(self, rule: GuardrailSnapshot, key: str) -> str | None:
+        """Find the default a guardrail sets for a threshold key.
+
+        The guardrail's own value wins. When it sets none, a value shared by the whole
+        pack still applies, but guardrails that disagree give no answer.
+
+        Args:
+            rule: Guardrail being deviated from.
+            key: Threshold key.
+
+        Returns:
+            Serialized default, or None when no single value applies.
+        """
+        by_gid = self.thresholds.get((rule.pack_dir, key), {})
+        if rule.gid in by_gid:
+            return by_gid[rule.gid]
+        shared = set(by_gid.values())
+        return shared.pop() if len(shared) == 1 else None
 
 
 @dataclass(frozen=True)
@@ -108,10 +129,42 @@ def _catalog_findings(entry: DeviationInput, catalog: CatalogLookup) -> list[str
     if rule.deprecated:
         found.append("deprecated_id")
     if entry.key is not None and entry.org_default is not None:
-        expected = catalog.thresholds.get((rule.pack_dir, entry.key))
+        expected = catalog.expected_default(rule, entry.key)
         if expected is not None and expected != entry.org_default:
             found.append("threshold_mismatch")
     return found
+
+
+def review_findings(review: date, today: date) -> list[str]:
+    """Evaluate the review deadline against a date.
+
+    Args:
+        review: Deviation review deadline.
+        today: Reference UTC date.
+
+    Returns:
+        At most one review finding code.
+    """
+    if review < today:
+        return ["review_expired"]
+    if review <= today + timedelta(days=DUE_SOON_DAYS):
+        return ["review_due_30d"]
+    return []
+
+
+def effective_findings(stored: Sequence[str], review: date, today: date) -> list[str]:
+    """Replace stored review findings with their value for today.
+
+    Args:
+        stored: Findings saved at ingest time.
+        review: Deviation review deadline.
+        today: Current UTC date.
+
+    Returns:
+        Sorted finding codes for today.
+    """
+    kept = {code for code in stored if code not in _REVIEW_CODES}
+    return sorted(kept.union(review_findings(review, today)))
 
 
 def compute_findings(
@@ -129,11 +182,7 @@ def compute_findings(
     Returns:
         Sorted list of unique finding codes.
     """
-    findings: list[str] = []
-    if entry.review < today:
-        findings.append("review_expired")
-    elif entry.review <= today + timedelta(days=DUE_SOON_DAYS):
-        findings.append("review_due_30d")
+    findings = review_findings(entry.review, today)
     if not entry.epic.strip():
         findings.append("missing_epic")
     if catalog is not None:

@@ -8,10 +8,15 @@ import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import MutableJwksHandler, OidcKeyPair, build_test_settings, seed_admin_and_login
 from forseti.app import create_app
 from forseti.db import make_session_factory
 from forseti.guardrails.importer import import_index_bytes
+from tests.conftest import (
+    MutableJwksHandler,
+    OidcKeyPair,
+    build_test_settings,
+    seed_admin_and_login,
+)
 
 
 def _client(clean_db: Engine, keypair: OidcKeyPair, web_root: Path) -> TestClient:

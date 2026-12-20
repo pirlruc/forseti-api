@@ -11,7 +11,6 @@ from alembic import command
 from openapi_spec_validator import validate
 from sqlalchemy import Engine
 
-from conftest import FIXTURE_INDEX_PATH, TEST_DB_URL, build_test_settings
 from forseti.cli import run_cli
 from forseti.db import (
     alembic_config,
@@ -21,6 +20,7 @@ from forseti.db import (
 )
 from forseti.models import OidcJti
 from forseti.openapi_doc import build_document
+from tests.conftest import FIXTURE_INDEX_PATH, TEST_DB_URL, build_test_settings
 
 
 def test_migration_replay_upgrade_downgrade_upgrade(clean_db: Engine) -> None:
@@ -87,7 +87,9 @@ def test_cli_serve_migrates_and_runs_uvicorn(
         factory: bool,
         host: str,
         port: int,
+        proxy_headers: bool,
     ) -> None:
+        assert proxy_headers is False
         events.append(("uvicorn", (app, factory, host, port)))
 
     monkeypatch.setattr("forseti.cli.run_migrations", _fake_migrate)

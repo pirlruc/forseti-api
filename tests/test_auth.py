@@ -10,12 +10,17 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, update
 
-from conftest import MutableJwksHandler, OidcKeyPair, build_test_settings, seed_admin_and_login
 from forseti.app import create_app
 from forseti.auth.passwords import hash_password, password_matches
 from forseti.auth.service import create_user
 from forseti.db import make_session_factory
 from forseti.models import User
+from tests.conftest import (
+    MutableJwksHandler,
+    OidcKeyPair,
+    build_test_settings,
+    seed_admin_and_login,
+)
 
 
 def test_password_hashing_and_short_password_rejection() -> None:

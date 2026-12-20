@@ -10,7 +10,9 @@ import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
-from conftest import (
+from forseti.app import create_app
+from forseti.jsonutil import loads_object
+from tests.conftest import (
     MutableJwksHandler,
     OidcKeyPair,
     build_test_settings,
@@ -18,8 +20,7 @@ from conftest import (
     seed_admin_and_login,
     upload_synthetic_index,
 )
-from forseti.app import create_app
-from forseti.jsonutil import loads_object
+from tests.support import edited_index
 
 _ASSET_JSON = "-".join(("guardrails", "index.json"))
 _ASSET_SHA = f"{_ASSET_JSON}.sha256"
@@ -137,7 +138,8 @@ def test_admin_fetch_release_verification_and_errors(
     web_root: Path,
 ) -> None:
     """Verify admin GitHub Release fetch validates tags, SHA-256, and imports cleanly."""
-    good_sha = hashlib.sha256(synthetic_index_bytes).hexdigest()
+    index = json.dumps(edited_index(synthetic_index_bytes, guardrails_version="1.21.0")).encode()
+    good_sha = hashlib.sha256(index).hexdigest()
     checksum_state = [f"{good_sha}  {_ASSET_JSON}\n"]
     status_state = [200]
 
@@ -155,7 +157,7 @@ def test_admin_fetch_release_verification_and_errors(
                 },
             )
         if request.url.path.endswith("/assets/1"):
-            return httpx.Response(200, content=synthetic_index_bytes)
+            return httpx.Response(200, content=index)
         if request.url.path.endswith("/assets/2"):
             return httpx.Response(200, content=checksum_state[0].encode("utf-8"))
         return httpx.Response(404)

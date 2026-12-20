@@ -24,7 +24,7 @@ jobs:
       actions: write
       packages: read
       pull-requests: write
-    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@efef9824f9c61698334a5926b79017babaf1add7 # 3.11.1
+    uses: pirlruc/pydevops/.github/workflows/python-quality.yml@7fa606a1fea58cd82dd221a0befe37925bac22a5 # 3.11.4
     with:
       strictness_level: High
       docstring_format: Google
@@ -37,7 +37,7 @@ jobs:
       working_directory: .
       python_version: "3.13"
       devops_repository: pirlruc/pydevops
-      devops_ref: efef9824f9c61698334a5926b79017babaf1add7
+      devops_ref: 7fa606a1fea58cd82dd221a0befe37925bac22a5
       app_install_command: uv sync --frozen --all-groups
       test_compose_file: docker-compose.test.yml
       test_compose_services: postgres
@@ -45,40 +45,40 @@ jobs:
   openapi-diff:
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-openapi-diff.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-openapi-diff.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       spec: openapi.json
       blocking: true
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
 
   container-lint:
     permissions:
       contents: read
       packages: read
-    uses: pirlruc/containerdevops/.github/workflows/container-lint.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
+    uses: pirlruc/containerdevops/.github/workflows/container-lint.yml@0932e93c135aff3a2fc90c358cd45a8cdbc13f4a # 6.17.1
     with:
       dockerfile: Dockerfile
       run_infra_lint: false
       run_secrets_scan: false
       blocking: true
-      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
+      scripts_ref: 0932e93c135aff3a2fc90c358cd45a8cdbc13f4a
 
   container-iac:
     permissions:
       contents: read
       actions: read
       security-events: write
-    uses: pirlruc/containerdevops/.github/workflows/container-iac.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
+    uses: pirlruc/containerdevops/.github/workflows/container-iac.yml@0932e93c135aff3a2fc90c358cd45a8cdbc13f4a # 6.17.1
     with:
       compose_files: compose.yaml docker-compose.test.yml docker-compose.dast.yml
       blocking: true
-      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
+      scripts_ref: 0932e93c135aff3a2fc90c358cd45a8cdbc13f4a
 
   container-build:
     permissions:
       contents: read
       packages: write
-    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
+    uses: pirlruc/containerdevops/.github/workflows/container-build.yml@0932e93c135aff3a2fc90c358cd45a8cdbc13f4a # 6.17.1
     with:
       dockerfile: Dockerfile
       image_name: forseti:local
@@ -87,22 +87,22 @@ jobs:
       push_handoff: false
       scan_local: true
       blocking: true
-      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
+      scripts_ref: 0932e93c135aff3a2fc90c358cd45a8cdbc13f4a
 
   compose-smoke:
     permissions:
       contents: read
-    uses: pirlruc/containerdevops/.github/workflows/container-compose-smoke.yml@dd23f7c382691b2481641cd45c38bb0ef5ad3211 # 6.16.1
+    uses: pirlruc/containerdevops/.github/workflows/container-compose-smoke.yml@0932e93c135aff3a2fc90c358cd45a8cdbc13f4a # 6.17.1
     with:
       compose_files: compose.yaml compose.smoke.yaml
       project_name: forseti-smoke
       blocking: true
-      scripts_ref: dd23f7c382691b2481641cd45c38bb0ef5ad3211
+      scripts_ref: 0932e93c135aff3a2fc90c358cd45a8cdbc13f4a
 
   docs:
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-doc-verify.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-doc-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       blocking: true
       shell_scripts: scripts/*.sh
@@ -126,25 +126,25 @@ jobs:
       run_hygiene: true
       hygiene_owners: pirlruc,NjordLabs,NidavellirMetal
       hygiene_allowed_repos: pirlruc/forseti-api,pirlruc/forseti-web,pirlruc/forseti-report-action,pirlruc/guardrails,pirlruc/github-scaffold,pirlruc/methodologies,pirlruc/*devops
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
 
   pins:
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-pins-verify.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-pins-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       pin_script: scripts/check-submodule-pins.sh
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
 
   secrets-sast:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
     permissions:
       contents: read
       packages: read
-    uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-secrets-sast.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       blocking: true
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
 
   supply-chain:
     if: github.event.pull_request.user.login != 'dependabot[bot]'
@@ -153,17 +153,17 @@ jobs:
       contents: read
       packages: read
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-supply-chain.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       blocking: true
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
 
   suppressions:
     permissions:
       contents: read
-    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-suppression-diff.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
       blocking: true
 
   scaffold-verify:
@@ -171,10 +171,10 @@ jobs:
     permissions:
       contents: read
       issues: read
-    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-scaffold-verify.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       blocking: true
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08
     secrets:
       packs_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
 
@@ -183,7 +183,7 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: pirlruc/commondevops/.github/workflows/common-codeql.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-codeql.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       languages: python,actions
 
@@ -191,7 +191,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: pirlruc/commondevops/.github/workflows/common-dependency-review.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-dependency-review.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
 
   required:
     if: always()
@@ -211,6 +211,6 @@ jobs:
       - codeql
       - dependency-review
     permissions: {}
-    uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-required-jobs.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     with:
       results: ${{ toJSON(needs) }}

@@ -10,12 +10,14 @@ import httpx
 from fastapi import FastAPI
 from sqlalchemy import Engine
 
+from forseti import __version__
 from forseti.auth.gate import SecurityHeadersMiddleware, TunnelScopeGate
 from forseti.auth.routes import build_auth_router
 from forseti.auth.service import LoginDeps, utc_now
 from forseti.auth.startup import check_runtime
 from forseti.auth.throttle import LoginThrottle
 from forseti.db import create_db_engine, make_session_factory
+from forseti.error_handlers import install_error_handlers
 from forseti.guardrails.routes import build_guardrails_router
 from forseti.logging import configure_logging
 from forseti.oidc.jwks import JwksCache
@@ -101,11 +103,13 @@ def create_app(
 
     app = FastAPI(
         title="Forseti API",
-        version="0.1.2",
+        version=__version__,
         description="Guardrails catalog browser and OIDC deviation tracker API.",
+        openapi_url=None,  # published as a release asset, not served anonymously
         docs_url=None,
         redoc_url=None,
     )
+    install_error_handlers(app)
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(TunnelScopeGate, settings=cfg)
 

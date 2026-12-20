@@ -178,3 +178,85 @@ milestones:
               - APP-SQL-001
               - CI-008
               - PY-TEST-002
+
+      - id: FRS-API-003
+        status: done
+        title: Correct paging, replay, proxy trust, and error handling (v0.3.0)
+        decision: >-
+          In the context of a service about to be deployed, facing skipped rows,
+          a token replay window, reports stuck as pending, client-controlled
+          addresses, and 500 responses on bad input, we decided to fix each
+          defect behind a regression test and keep the built-in login, to
+          achieve correct data and a safe first deployment, accepting a
+          no-longer-served OpenAPI document and stricter startup checks.
+        overview:
+          problem: >-
+            A code review found defects in paging, ingest and import ordering,
+            OIDC replay protection, login throttling, proxy handling, uploads,
+            and error responses. Regression tests reproduced them.
+          goal: >-
+            Ship v0.3.0 with every reproduced defect fixed and no breaking
+            change in the OpenAPI document.
+        acceptance_criteria:
+          - Paging by review date returns every row once, including tied dates
+          - An import that overlaps an ingest never leaves a report pending
+          - A used token ID outlives every token that could still verify
+          - Every route except login, health, readiness, and static files refuses anonymous calls
+          - Invalid input gives a 4xx problem and unexpected failures a generic 500 problem
+          - The release fails when the tag and package version differ
+          - OpenAPI diff passes with zero breaking changes
+          - bash scripts/check-ci-local.sh passes
+        guardrail_refs:
+          - APP-HTTP-004
+          - APP-LOG-001
+          - APP-SQL-001
+          - CI-008
+          - DOCKER-COMPOSE-001
+          - PY-TEST-002
+        tasks:
+          - id: FRS-API-003-T1
+            status: done
+            title: Fix paging, ingest and import ordering, thresholds, and findings
+            instructions:
+              files:
+                - src/forseti/reports/
+                - src/forseti/guardrails/
+                - src/forseti/catalog_lock.py
+                - migrations/versions/0002_wave2_schema.py
+            verification:
+              - bash scripts/check-ci-local.sh
+            guardrail_refs:
+              - APP-SQL-001
+              - PY-TEST-002
+          - id: FRS-API-003-T2
+            status: done
+            title: Harden login, token replay, proxy trust, uploads, and errors
+            instructions:
+              files:
+                - src/forseti/auth/
+                - src/forseti/oidc/
+                - src/forseti/error_handlers.py
+                - src/forseti/openapi_doc.py
+                - openapi.json
+            verification:
+              - bash scripts/check-ci-local.sh
+            guardrail_refs:
+              - APP-HTTP-004
+              - APP-LOG-001
+              - PY-TEST-002
+          - id: FRS-API-003-T3
+            status: done
+            title: Align the version, image ownership, networks, and workflow pins
+            instructions:
+              files:
+                - Dockerfile
+                - compose.yaml
+                - pyproject.toml
+                - .github/workflows/
+                - scripts/
+            verification:
+              - bash scripts/check-ci-local.sh
+            guardrail_refs:
+              - CI-008
+              - CI-034
+              - DOCKER-COMPOSE-001

@@ -13,10 +13,10 @@ concurrency:
 
 jobs:
   scorecard:
-    uses: pirlruc/commondevops/.github/workflows/common-scorecard.yml@1a22d46de18ac1d0d427c708d455329da387fada # v6.19.0
+    uses: pirlruc/commondevops/.github/workflows/common-scorecard.yml@b42163fe5b4b922f545fb1811d0397ac1d70af08 # v6.20.1
     permissions:
       security-events: write
       id-token: write
       contents: read
     with:
-      scripts_ref: 1a22d46de18ac1d0d427c708d455329da387fada
+      scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08

@@ -5,6 +5,9 @@ from __future__ import annotations
 import base64
 import json
 import re
+from datetime import UTC, datetime
+from math import isfinite
+from typing import Literal
 
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Float, Numeric, case, cast, func, literal, or_, select
@@ -176,7 +179,7 @@ def decode_search_cursor(cursor: str) -> tuple[float, str]:
     parsed = decode_cursor_object(cursor)
     r_val = parsed.get("r")
     g_val = parsed.get("g")
-    if not isinstance(r_val, (int, float)) or not isinstance(g_val, str):
+    if not isinstance(r_val, (int, float)) or not isinstance(g_val, str) or not isfinite(r_val):
         raise ValueError("invalid_cursor")
     return float(r_val), g_val
 
@@ -365,11 +368,18 @@ def search_guardrails(
     )
 
 
+_FACET_COLUMNS: dict[str, InstrumentedAttribute[str]] = {
+    "pack": Guardrail.pack_dir,
+    "kind": Guardrail.kind,
+    "category": Guardrail.category,
+}
+
+
 def _facet_counts(
     db: Session,
     version_id: int,
     filters: SearchFilters,
-    column: InstrumentedAttribute[str],
+    facet: Literal["pack", "kind", "category"],
 ) -> list[FacetBucket]:
     """Aggregate sorted facet counts for one Guardrail column.
 
@@ -377,12 +387,13 @@ def _facet_counts(
         db: Active database session.
         version_id: Target version ID.
         filters: Active search query filters.
-        column: Column expression to group by.
+        facet: Facet to count. Its own filter is ignored so alternatives stay visible.
 
     Returns:
         Sorted list of FacetBucket items.
     """
-    preds = _search_predicates(version_id, filters)
+    column = _FACET_COLUMNS[facet]
+    preds = _search_predicates(version_id, filters.model_copy(update={facet: None}))
     stmt = select(column, func.count(Guardrail.id)).where(*preds)
     rows = db.execute(stmt.group_by(column).order_by(column.asc())).all()
     return [FacetBucket(value=str(val), count=int(cnt)) for val, cnt in rows]
@@ -411,7 +422,7 @@ def compute_facets(
     if version is None:
         return FacetsResponse(version_tag=None, packs=[], kinds=[], languages=[], categories=[])
     scoped = active.model_copy(update={"version": version.tag})
-    preds = _search_predicates(version.id, scoped)
+    preds = _search_predicates(version.id, scoped.model_copy(update={"language": None}))
     lang_lists = db.scalars(select(Guardrail.languages).where(*preds)).all()
     lang_counts: dict[str, int] = {}
     for langs in lang_lists:
@@ -420,10 +431,10 @@ def compute_facets(
     languages = [FacetBucket(value=k, count=v) for k, v in sorted(lang_counts.items())]
     return FacetsResponse(
         version_tag=version.tag,
-        packs=_facet_counts(db, version.id, scoped, Guardrail.pack_dir),
-        kinds=_facet_counts(db, version.id, scoped, Guardrail.kind),
+        packs=_facet_counts(db, version.id, scoped, "pack"),
+        kinds=_facet_counts(db, version.id, scoped, "kind"),
         languages=languages,
-        categories=_facet_counts(db, version.id, scoped, Guardrail.category),
+        categories=_facet_counts(db, version.id, scoped, "category"),
     )
 
 
@@ -442,12 +453,13 @@ def _current_deviations_for_gid(db: Session, gid: str) -> list[GuardrailDeviatio
         .where(CurrentDeviationView.gid == gid)
         .order_by(CurrentDeviationView.repo_full_name.asc(), CurrentDeviationView.id.asc())
     ).all()
+    today = datetime.now(UTC).date()
     return [
         GuardrailDeviationRef.model_validate({
             "repo_full_name": row.repo_full_name,
             "report_id": row.report_id,
             "report_tag": row.report_tag,
-            **deviation_core_from_row(row),
+            **deviation_core_from_row(row, today),
         })
         for row in rows
     ]

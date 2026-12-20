@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import posixpath
+from ipaddress import IPv4Network, IPv6Network, ip_network
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -57,6 +58,7 @@ class Settings(BaseSettings):
     session_ttl_hours: int = Field(default=24)
     cookie_secure: bool = Field(default=True)
     trusted_proxy: bool = Field(default=False)
+    trusted_proxies: str = Field(default="")
     web_root: str = Field(default="/app/web")
     ip_rate_limit_per_min: int = Field(default=60)
     repo_rate_limit_per_min: int = Field(default=30)
@@ -90,6 +92,16 @@ class Settings(BaseSettings):
                 method = _BARE_PATH_DEFAULT_METHODS.get(norm, "GET")
                 routes.add((method, norm))
         return frozenset(routes)
+
+    def trusted_proxy_networks(self) -> tuple[IPv4Network | IPv6Network, ...]:
+        """Parse the addresses and CIDR ranges allowed to forward client IPs.
+
+        Returns:
+            Parsed networks, empty when none are configured. A malformed entry
+            raises ValueError, which `check_runtime` turns into a startup refusal.
+        """
+        entries = (item.strip() for item in self.trusted_proxies.split(","))
+        return tuple(ip_network(entry) for entry in entries if entry)
 
     def session_cookie_name(self) -> str:
         """Return the session cookie name appropriate for cookie_secure.

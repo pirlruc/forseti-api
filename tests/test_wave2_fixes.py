@@ -11,10 +11,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 
-from conftest import (
-    MutableJwksHandler,
-    build_test_settings,
-)
 from forseti.app import create_app
 from forseti.auth.service import LoginDeps, attempt_login
 from forseti.auth.throttle import LoginThrottle
@@ -24,6 +20,10 @@ from forseti.guardrails.importer import ImportErrorDetail, import_index_bytes
 from forseti.jsonutil import loads_object
 from forseti.models import Threshold
 from forseti.oidc.rate_limit import SlidingWindowLimiter
+from tests.conftest import (
+    MutableJwksHandler,
+    build_test_settings,
+)
 
 
 def _client(clean_db: Engine, jwks: MutableJwksHandler, web_root: Path) -> TestClient:
