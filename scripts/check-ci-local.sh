@@ -153,6 +153,7 @@ uv run python scripts/validate-yaml.py \
 	container-structure-test.yaml docs/issues.yml docs/guardrail-deviations.yml \
 	docs/issues-sync-targets.yml .github/dependabot.yml \
 	.github/workflows/*.yml
+uv run python .github/scaffold/scripts/check-reusable-callers.py .github/workflows/*.yml
 uv run python scripts/check_suppressions.py --base origin/main
 sh scripts/check-submodule-pins.sh
 

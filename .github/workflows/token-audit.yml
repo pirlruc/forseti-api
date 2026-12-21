@@ -17,6 +17,6 @@ jobs:
     permissions:
       contents: read
     secrets:
-      token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
+      guardrails_token: ${{ secrets.GUARDRAILS_READ_TOKEN }}
     with:
       scripts_ref: b42163fe5b4b922f545fb1811d0397ac1d70af08

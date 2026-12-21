@@ -260,3 +260,17 @@ milestones:
               - CI-008
               - CI-034
               - DOCKER-COMPOSE-001
+          - id: FRS-API-003-T4
+            status: done
+            title: Make the scheduled workflows start
+            instructions:
+              files:
+                - .github/workflows/scorecard.yml
+                - .github/workflows/token-audit.yml
+                - scripts/check-ci-local.sh
+            verification:
+              - check-reusable-callers.py fails before the change and passes after
+              - a manual run of each scheduled workflow on main succeeds
+            guardrail_refs:
+              - CI-008
+              - CI-034
