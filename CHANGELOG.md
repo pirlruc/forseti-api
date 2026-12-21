@@ -7,7 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-
 ### Fixed
 
 - The scheduled Scorecard and token-audit workflows start. GitHub rejected them, because the caller did not match the reusable workflow. The local checks now compare every caller with its pinned workflow.
